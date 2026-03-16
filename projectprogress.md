@@ -8,8 +8,8 @@
 ## Current Focus
 
 - **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Phase 1B — Categories + Channel ordering
-- **Last Completed:** Tasks 1.14–1.15 — Desktop (Electron) + Mobile (React Native + Expo)
+- **Active Task:** Phase 2 planning
+- **Last Completed:** Phase 1B complete — Tasks 1.16–1.18 (categories, reorder, forum channels)
 
 ---
 
@@ -78,14 +78,17 @@
 
 ### Phase 1B — Channel Organisation
 
-- [ ] **Task 1.16** — Categories
-  - Dependencies: Task 1.7
+- [x] **Task 1.16** — Categories
+  - Commit: pending
+  - Notes: CRUD /api/v1/communities/:id/categories. Owner-only write. Unsets category_id on channels when deleted. Publishes COMMUNITY_UPDATED on create.
 
-- [ ] **Task 1.17** — Channel Ordering
-  - Dependencies: Task 1.16
+- [x] **Task 1.17** — Channel Ordering
+  - Commit: pending
+  - Notes: PATCH /api/v1/communities/:id/channels/reorder — bulk update sort_order + category_id for all channels. Validates all IDs belong to community. Transactional. Publishes COMMUNITY_UPDATED.
 
-- [ ] **Task 1.18** — Forum Channels (Lite)
-  - Dependencies: Task 1.8
+- [x] **Task 1.18** — Forum Channels (Lite)
+  - Commit: pending
+  - Notes: Thread = root Message (thread_id=null). Reply = Message with thread_id. Routes: POST/GET threads, GET thread+replies, POST replies. Title stored as first line of content.
 
 ---
 

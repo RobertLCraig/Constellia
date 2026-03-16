@@ -43,6 +43,8 @@ import communityRoutes, { inviteJoinRoute } from "./routes/communities/index.js"
 import channelRoutes from "./routes/channels/index.js";
 import messageRoutes from "./routes/messages/index.js";
 import reportRoutes from "./routes/messages/report.js";
+import categoryRoutes from "./routes/categories/index.js";
+import forumRoutes from "./routes/forum/index.js";
 import { handleWebSocketConnection } from "./ws/handler.js";
 import { redisSub, redisPub } from "./lib/redis.js";
 import { startMainWorker } from "./workers/main.js";
@@ -138,6 +140,12 @@ async function bootstrap(): Promise<void> {
       // Messages (Task 1.8) + Content Reporting (Task 1.11)
       await api.register(messageRoutes, { prefix: "/channels" });
       await api.register(reportRoutes, { prefix: "/channels" });
+
+      // Categories (Task 1.16) + Channel reorder (Task 1.17)
+      await api.register(categoryRoutes, { prefix: "/communities" });
+
+      // Forum channels — threads + replies (Task 1.18)
+      await api.register(forumRoutes, { prefix: "/channels" });
     },
     { prefix: API_PREFIX },
   );
