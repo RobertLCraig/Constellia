@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import { prisma } from "../../lib/prisma.js";
 import { ok, err } from "../../lib/response.js";
 import { addMinutes } from "../../lib/date.js";
+import { env } from "../../lib/env.js";
 
 // Tokens stored in Redis with 30-minute TTL
 // Key format: password_reset:{token} → user_id
@@ -52,7 +53,18 @@ const passwordResetRoute: FastifyPluginAsync = async (fastify) => {
         RESET_TOKEN_TTL_MINUTES * 60,
       );
 
-      // TODO (Task 1.4): send password-reset email via EmailService
+      // Send password reset email
+      const resetUrl = `${env.APP_URL}/reset-password?token=${token}`;
+      void (await import("../../services/email.js")).emailService.send({
+        to: user.email,
+        templateName: "password-reset",
+        data: {
+          username: user.display_name,
+          resetUrl,
+        },
+        locale: user.locale,
+      });
+
       request.log.info({
         event: "auth.password_reset.request",
         expires_at: expiresAt.toISOString(),

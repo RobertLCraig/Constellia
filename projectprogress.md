@@ -8,8 +8,8 @@
 ## Current Focus
 
 - **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Task 1.3 — Authentication
-- **Last Completed:** Task 1.2 — Database Schema (commit d297730)
+- **Active Task:** Task 1.3 (MFA) + Task 1.4 — in progress
+- **Last Completed:** Task 1.3 base auth (commit 9cc2cec)
 
 ---
 
@@ -25,9 +25,9 @@
   - Commit: `feat: add core database schema with E2E scaffold and PII docs` (d297730)
   - Notes: Prisma schema — all tables with soft deletes, PII annotations, E2E scaffold on messages, user_keys + key_bundles stubs, seed script.
 
-- [ ] **Task 1.3** — Authentication
+- [ ] **Task 1.3** — Authentication & MFA
   - Dependencies: Task 1.2
-  - Notes: Registration + consent, login, sessions, Argon2id, rate limiting, profile, email verification scaffold, export endpoint, account deletion
+  - Notes: Registration + consent, login, sessions, Argon2id, rate limiting, profile, email verification scaffold, export endpoint, account deletion. **MFA support:** TOTP (Google Authenticator), SMS, and Email auth codes.
 
 - [ ] **Task 1.4** — Email Service
   - Dependencies: Task 1.3

@@ -29,6 +29,17 @@ const loginRoute: FastifyPluginAsync = async (fastify) => {
 
     const user = await prisma.user.findFirst({
       where: { email: email.toLowerCase(), deleted_at: null },
+      select: {
+        id: true,
+        password_hash: true,
+        username: true,
+        display_name: true,
+        avatar_url: true,
+        locale: true,
+        timezone: true,
+        mfa_enabled: true,
+        mfa_preferred_method: true,
+      },
     });
 
     // Use constant-time comparison even when user not found
@@ -46,6 +57,21 @@ const loginRoute: FastifyPluginAsync = async (fastify) => {
 
     if (!user || !passwordValid) {
       err(reply, "AUTH_INVALID_CREDENTIALS", "Invalid email or password.", 401);
+      return;
+    }
+
+    // MFA check — if enabled, return a short-lived challenge token instead of a session
+    if (user.mfa_enabled) {
+      const { createMfaChallenge } = await import("./mfa.js");
+      const mfaToken = await createMfaChallenge(fastify.redis, user.id);
+
+      request.log.info({ event: "auth.login.mfa_required" });
+
+      ok(reply, {
+        mfa_required: true,
+        mfa_token: mfaToken,
+        mfa_method: user.mfa_preferred_method,
+      });
       return;
     }
 
@@ -67,6 +93,7 @@ const loginRoute: FastifyPluginAsync = async (fastify) => {
     request.log.info({ event: "auth.login" });
 
     ok(reply, {
+      mfa_required: false,
       user: {
         id: user.id,
         username: user.username,

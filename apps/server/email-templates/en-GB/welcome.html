@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome to Constellia</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f5f5f5; margin: 0; padding: 0; }
+    .container { max-width: 600px; margin: 40px auto; background: #ffffff; border-radius: 8px; overflow: hidden; }
+    .header { background: #5865f2; padding: 32px; text-align: center; }
+    .header h1 { color: #ffffff; margin: 0; font-size: 24px; }
+    .body { padding: 32px; color: #333333; line-height: 1.6; }
+    .button { display: inline-block; background: #5865f2; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 4px; font-weight: 600; margin: 16px 0; }
+    .footer { padding: 24px 32px; background: #f5f5f5; font-size: 12px; color: #777777; text-align: center; }
+    a { color: #5865f2; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Welcome to Constellia</h1>
+    </div>
+    <div class="body">
+      <p>Hi {{username}},</p>
+      <p>Your account has been created. You can now sign in and start connecting with your communities.</p>
+      <p>
+        <a href="{{appUrl}}" class="button">Open Constellia</a>
+      </p>
+      <p>If you have any questions, please contact us at <a href="mailto:{{abuseEmail}}">{{abuseEmail}}</a>.</p>
+    </div>
+    <div class="footer">
+      <p>You received this email because an account was created with this email address.</p>
+      <p><a href="{{privacyPolicyUrl}}">Privacy Policy</a></p>
+      <p>&copy; {{year}} Constellia</p>
+    </div>
+  </div>
+</body>
+</html>
