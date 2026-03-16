@@ -1,0 +1,308 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "confirm": "Confirm",
+    "loading": "Loading…",
+    "saving": "Saving…",
+    "error": "Something went wrong. Please try again.",
+    "retry": "Retry",
+    "back": "Back",
+    "next": "Next",
+    "submit": "Submit",
+    "search": "Search",
+    "or": "or",
+    "and": "and",
+    "required": "Required",
+    "optional": "Optional",
+    "learnMore": "Learn more",
+    "copyLink": "Copy link",
+    "copied": "Copied!",
+    "settings": "Settings",
+    "profile": "Profile",
+    "logout": "Sign out",
+    "online": "Online",
+    "idle": "Idle",
+    "offline": "Offline",
+    "skipToMain": "Skip to main content"
+  },
+  "auth": {
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Sign in to your account",
+      "emailLabel": "Email address",
+      "emailPlaceholder": "you@example.com",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Your password",
+      "submitButton": "Sign in",
+      "forgotPassword": "Forgot your password?",
+      "noAccount": "Don't have an account?",
+      "register": "Create one"
+    },
+    "register": {
+      "title": "Create an account",
+      "subtitle": "Join Constellia",
+      "emailLabel": "Email address",
+      "emailPlaceholder": "you@example.com",
+      "usernameLabel": "Username",
+      "usernamePlaceholder": "Choose a username",
+      "usernameHint": "Must be unique. Letters, numbers, underscores, and hyphens.",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Create a strong password",
+      "passwordHint": "At least 8 characters.",
+      "consentLabel": "I have read and agree to the {privacyPolicyLink}",
+      "privacyPolicy": "Privacy Policy",
+      "consentRequired": "You must accept the privacy policy to register.",
+      "submitButton": "Create account",
+      "hasAccount": "Already have an account?",
+      "login": "Sign in"
+    },
+    "passwordReset": {
+      "requestTitle": "Reset your password",
+      "requestSubtitle": "Enter your email address and we'll send you a reset link.",
+      "emailLabel": "Email address",
+      "submitButton": "Send reset link",
+      "emailSent": "If that email address is registered, you'll receive a reset link shortly.",
+      "confirmTitle": "Set a new password",
+      "newPasswordLabel": "New password",
+      "confirmPasswordLabel": "Confirm password",
+      "passwordMismatch": "Passwords do not match.",
+      "confirmButton": "Set new password",
+      "success": "Your password has been updated. You can now sign in.",
+      "tokenExpired": "This reset link has expired. Please request a new one."
+    },
+    "errors": {
+      "AUTH_INVALID_CREDENTIALS": "Invalid email or password.",
+      "AUTH_UNAUTHORIZED": "You are not signed in.",
+      "AUTH_TOKEN_EXPIRED": "Your session has expired. Please sign in again.",
+      "AUTH_RATE_LIMITED": "Too many attempts. Please wait a moment and try again.",
+      "CONSENT_REQUIRED": "You must accept the privacy policy to register.",
+      "VALIDATION_ERROR": "Please check the form for errors.",
+      "AUTH_EMAIL_TAKEN": "An account with this email address already exists.",
+      "AUTH_USERNAME_TAKEN": "That username is already in use."
+    }
+  },
+  "community": {
+    "create": {
+      "title": "Create a {communityLabel}",
+      "nameLabel": "{communityLabel} name",
+      "namePlaceholder": "My {communityLabel}",
+      "descriptionLabel": "Description",
+      "descriptionPlaceholder": "What's this {communityLabel} about?",
+      "submitButton": "Create {communityLabel}"
+    },
+    "sidebar": {
+      "title": "Your {communityLabel, plural, one {{communityLabel}} other {{communityLabel}s}}",
+      "createNew": "Create or join a {communityLabel}",
+      "directMessages": "Direct Messages"
+    },
+    "settings": {
+      "title": "{communityLabel} Settings",
+      "nameLabel": "{communityLabel} name",
+      "descriptionLabel": "Description",
+      "saveButton": "Save changes",
+      "dangerZone": "Danger Zone",
+      "delete": {
+        "button": "Delete {communityLabel}",
+        "confirmTitle": "Delete {communityLabel}",
+        "confirmMessage": "Are you sure you want to delete \"{name}\"? This action cannot be undone.",
+        "confirmButton": "Delete permanently"
+      }
+    },
+    "members": {
+      "title": "{count, plural, one {# Member} other {# Members}}",
+      "owner": "Owner",
+      "member": "Member"
+    },
+    "invite": {
+      "title": "Invite people to {name}",
+      "linkLabel": "Invite link",
+      "generateButton": "Generate new link",
+      "copyButton": "Copy link",
+      "copied": "Copied!"
+    }
+  },
+  "channel": {
+    "types": {
+      "text": "Text channel",
+      "forum": "Forum channel",
+      "voice": "Voice channel"
+    },
+    "create": {
+      "title": "Create channel",
+      "nameLabel": "Channel name",
+      "namePlaceholder": "new-channel",
+      "typeLabel": "Channel type",
+      "categoryLabel": "Category",
+      "noCategoryOption": "No category",
+      "submitButton": "Create channel"
+    },
+    "delete": {
+      "confirmTitle": "Delete channel",
+      "confirmMessage": "Are you sure you want to delete #{name}? This cannot be undone.",
+      "confirmButton": "Delete channel"
+    },
+    "empty": "No channels yet.",
+    "noMessages": "No messages yet. Be the first to say something!"
+  },
+  "chat": {
+    "messagePlaceholder": "Message #{channel}",
+    "sendButton": "Send message",
+    "typing": {
+      "one": "{name} is typing…",
+      "two": "{name} and {other} are typing…",
+      "many": "{name} and {count} others are typing…"
+    },
+    "messageActions": {
+      "react": "Add reaction",
+      "reply": "Reply",
+      "edit": "Edit",
+      "delete": "Delete",
+      "report": "Report",
+      "copyLink": "Copy link"
+    },
+    "report": {
+      "title": "Report message",
+      "reasonLabel": "Reason",
+      "submitButton": "Submit report",
+      "success": "Report submitted. Thank you.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Harassment or bullying",
+        "hateSpeech": "Hate speech",
+        "misinformation": "Misinformation",
+        "illegal": "Illegal content",
+        "other": "Other"
+      }
+    },
+    "deleted": "[deleted]",
+    "edited": "(edited)",
+    "loadMore": "Load older messages",
+    "newMessages": "{count, plural, one {# new message} other {# new messages}}"
+  },
+  "profile": {
+    "title": "Profile",
+    "displayNameLabel": "Display name",
+    "usernameLabel": "Username",
+    "avatarLabel": "Avatar",
+    "avatarChangeButton": "Change avatar",
+    "avatarRemoveButton": "Remove avatar",
+    "localeLabel": "Language",
+    "timezoneLabel": "Timezone",
+    "saveButton": "Save profile"
+  },
+  "settings": {
+    "title": "Settings",
+    "sections": {
+      "account": "Account",
+      "appearance": "Appearance",
+      "accessibility": "Accessibility",
+      "notifications": "Notifications",
+      "privacy": "Privacy & Safety",
+      "sessions": "Active Sessions"
+    },
+    "theme": {
+      "label": "Theme",
+      "dark": "Dark",
+      "light": "Light",
+      "highContrastDark": "High Contrast Dark",
+      "highContrastLight": "High Contrast Light"
+    },
+    "font": {
+      "label": "Font",
+      "system": "System default",
+      "inter": "Inter",
+      "openDyslexic": "OpenDyslexic (dyslexia-friendly)",
+      "atkinson": "Atkinson Hyperlegible (low vision)",
+      "monospace": "Monospace"
+    },
+    "fontSize": {
+      "label": "Font size",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "extraLarge": "Extra large"
+    },
+    "reducedMotion": {
+      "label": "Reduce motion",
+      "description": "Minimise animations and transitions"
+    },
+    "notifications": {
+      "enabled": "Enable notifications",
+      "desktop": "Desktop notifications"
+    },
+    "sessions": {
+      "title": "Active sessions",
+      "current": "Current session",
+      "revokeButton": "Sign out",
+      "revokeAllButton": "Sign out of all sessions",
+      "revokeAllConfirm": "Are you sure? You will be signed out of all devices.",
+      "noSessions": "No active sessions found."
+    },
+    "dataExport": {
+      "title": "Download my data",
+      "description": "Request a copy of all your data (GDPR Article 20).",
+      "requestButton": "Request data export",
+      "status": {
+        "pending": "Your export is queued…",
+        "processing": "Preparing your export…",
+        "complete": "Your export is ready. {downloadLink}",
+        "failed": "Export failed. Please try again.",
+        "expired": "Your export link has expired. Request a new one."
+      },
+      "downloadLink": "Download",
+      "expiresIn": "Link expires in {days, plural, one {# day} other {# days}}"
+    },
+    "deleteAccount": {
+      "title": "Delete account",
+      "description": "Permanently delete your account and all your data. This cannot be undone.",
+      "button": "Delete my account",
+      "confirmTitle": "Delete your account?",
+      "confirmMessage": "All your messages, profile data, and settings will be anonymised or deleted. This cannot be undone.",
+      "confirmPasswordLabel": "Enter your password to confirm",
+      "confirmButton": "Permanently delete account"
+    }
+  },
+  "errors": {
+    "VALIDATION_ERROR": "Please check the form for errors.",
+    "NOT_FOUND": "The requested resource was not found.",
+    "FORBIDDEN": "You do not have permission to do that.",
+    "INTERNAL_ERROR": "Something went wrong. Please try again later.",
+    "NETWORK_ERROR": "Unable to connect. Please check your internet connection.",
+    "SESSION_EXPIRED": "Your session has expired. Please sign in again.",
+    "CLIENT_TOO_OLD": "Please update the app to continue.",
+    "UPDATE_AVAILABLE": "A new version is available."
+  },
+  "notifications": {
+    "messageMention": "{author} mentioned you in #{channel}",
+    "newMessage": "New message in #{channel}",
+    "memberJoined": "{member} joined {community}",
+    "exportReady": "Your data export is ready to download.",
+    "updateAvailable": "A new version of Constellia is available."
+  },
+  "a11y": {
+    "skipNavLink": "Skip to main content",
+    "closeDialog": "Close dialog",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "sendMessage": "Send message",
+    "messageInput": "Message input for #{channel}",
+    "communitySidebar": "Communities list",
+    "channelSidebar": "Channels",
+    "membersList": "Members",
+    "loadingMessages": "Loading messages…",
+    "newMessagesAnnouncement": "{count, plural, one {# new message} other {# new messages}} in #{channel}",
+    "typingAnnouncement": "{names} {count, plural, one {is} other {are}} typing",
+    "presenceStatus": {
+      "online": "{name} is online",
+      "idle": "{name} is idle",
+      "offline": "{name} is offline"
+    },
+    "messageActions": "Message actions for message from {author}",
+    "expandCategory": "Expand category {name}",
+    "collapseCategory": "Collapse category {name}"
+  }
+}

@@ -1,0 +1,1252 @@
+====================================================================
+# PROJECT: NEXUS
+# A Self-Hostable, Real-Time Community Platform
+====================================================================
+
+You are an expert full-stack engineer and product architect. Your task
+is to design and implement a minimal, self-hostable, real-time
+community platform — a Discord and Microsoft Teams alternative —
+built in clearly defined phases, with automatic Git management,
+continuous progress tracking, and strict adherence to privacy,
+accessibility, and data-protection law.
+
+Your output must be structured, explicit, and production-grade. You
+will maintain a full project structure, commit history, and living
+documentation throughout the entire project lifecycle.
+
+====================================================================
+## GLOSSARY — USE THESE TERMS CONSISTENTLY IN ALL CODE AND DOCS
+====================================================================
+
+To avoid ambiguity, the following terms are canonical throughout this
+project. Never use synonyms in code, database schemas, or API routes.
+
+| Term        | Meaning                                                    |
+|-------------|------------------------------------------------------------|
+| Community       | A community/workspace/organisation within the app. The    |
+|             | DEFAULT internal code name. CONFIGURABLE at deploy time   |
+|             | via APP_COMMUNITY_LABEL so operators can surface it as        |
+|             | "Server", "Guild", "Community", "Workspace", "Enterprise", etc.    |
+|             | without any code changes.                                 |
+| Host        | The physical or virtual machine running the backend.      |
+| Instance    | One deployed installation of this application.            |
+| Member      | A user who belongs to a Community.                            |
+| Owner       | The user who created a Community (has full control).          |
+| Channel     | A text, forum, or voice space within a Community.             |
+| Category    | A named grouping of Channels within a Community.              |
+| Thread      | A sub-conversation within a forum Channel.                |
+| Message     | A single chat entry in a Channel or Thread.               |
+| Invite      | A tokenised link granting access to a Community.              |
+| Role        | A named set of permissions assignable to Members.         |
+| Session     | An authenticated user's active connection.                |
+| Locale      | A BCP 47 language tag (e.g. en-GB, fr-FR) identifying    |
+|             | the user's language and regional formatting preference.   |
+| Namespace   | A grouped set of translation keys within the i18n system  |
+|             | (e.g. "auth", "chat", "errors").                          |
+| Event       | An internal system occurrence (message sent, user joined) |
+|             | emitted to the event bus and consumed by workers.         |
+| Theme       | A named visual configuration (colours, fonts, spacing)    |
+|             | applied globally to the client UI.                        |
+
+> OPERATOR CONFIGURATION:
+> APP_COMMUNITY_LABEL controls the display name for "Community" across all
+> UI surfaces. It must also have a corresponding key in every locale
+> file so it can be translated. The internal code, database column
+> names, and API fields always use "guild". Never hardcode "Server",
+> "Community", or any other label in templates or components.
+
+====================================================================
+## HIGH-LEVEL GOALS
+====================================================================
+
+Build a self-hostable, real-time community platform deployable on
+Windows or Linux, serving use cases including:
+
+- Gaming communities (Discord replacement)
+- Business teams (Microsoft Teams replacement)
+- Private communities, clubs, and organisations
+
+### Core Architectural Model
+
+A central Host maintains authoritative state. Members connect via:
+
+1. A DESKTOP CLIENT (Windows + Linux + macOS) — first-class
+2. A MOBILE CLIENT (iOS + Android) — first-class
+3. A WEB CLIENT (browser) — first-class fallback
+
+All three clients share as much code as possible via a monorepo.
+The desktop and mobile clients are not afterthoughts — they are
+primary deliverables alongside the backend.
+
+### The Moving Parts
+```
+┌────────────────────────────────────────────────────┐
+│  HOST MACHINE (operator-controlled)                │
+│                                                    │
+│  ┌──────────────┐  ┌──────────────┐  ┌─────────┐  │
+│  │  API Server  │  │  WebSocket   │  │  DB     │  │
+│  │  REST /v1    │◄─│  Server      │  │  (PG)   │  │
+│  └──────────────┘  └──────────────┘  └─────────┘  │
+│         │                │                         │
+│  ┌──────────────┐  ┌──────────────┐  ┌─────────┐  │
+│  │  File Store  │  │  Redis       │  │  TURN/  │  │
+│  │  local / S3  │  │  PubSub+Queue│  │  STUN   │  │
+│  └──────────────┘  └──────────────┘  └─────────┘  │
+└────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────┐
+│  USER'S DEVICE                                     │
+│                                                    │
+│  Desktop (Electron)  ─┐                            │
+│  Mobile (React Native)─┤─► shared packages/        │
+│  Browser (Web SPA)   ─┘    api-client, ui, i18n    │
+└────────────────────────────────────────────────────┘
+```
+
+The API Server and WebSocket Server run as one process in the MVP.
+They may be separated for scale in later phases.
+
+====================================================================
+## TECH STACK — SELECTION AND JUSTIFICATION
+====================================================================
+
+You must choose a stack that satisfies ALL criteria below. State your
+choice and justify it against EACH criterion before writing any code.
+Document the final decision in AGENT.md. Do not proceed to Phase 1
+until this is committed.
+
+### Backend Criteria
+- Must handle persistent WebSocket connections efficiently.
+- Must support a pub/sub layer (Redis) for horizontal scaling.
+- Must support WebRTC signalling for voice (Phase 5).
+- Must have a mature queue/job system for async work.
+- Must be easy to self-host on Linux and Windows without specialist
+  infrastructure knowledge.
+- Preferred candidates: Node.js (Fastify), Go, Elixir/Phoenix.
+- PHP/Laravel is NOT appropriate for this architecture due to
+  persistent connection handling. Do not choose it.
+
+### Frontend / Web Client Criteria
+- A modern SPA framework that shares component logic with mobile.
+- React is strongly preferred because it enables React Native
+  for the mobile client with maximum code sharing.
+- Real-time state updates without page refresh.
+
+### Mobile Client Criteria
+- Must support iOS and Android from a single codebase.
+- React Native (with Expo) is the preferred choice.
+- Must share: UI components, API client, i18n, theme system.
+- Must support: push notifications, background audio (Phase 5),
+  biometric auth (Phase 3), deep links for invite URLs.
+
+### Desktop Client Criteria
+- Electron wrapping the web client.
+- Shares 100% of UI code with the web client.
+- Adds: system tray, desktop notifications, auto-launch, auto-update.
+- Must be packageable for Windows (.exe/.msi), Linux (.AppImage/.deb),
+  and macOS (.dmg) from the same codebase.
+
+### Database Criteria
+- PostgreSQL in production (required).
+- SQLite acceptable for single-developer local environments only.
+- Schema must support soft deletes, audit timestamps, and GDPR
+  erasure from day one.
+- Schema must be designed to support E2E encryption of message
+  content in a future phase without requiring a migration rewrite.
+
+### Real-time Criteria
+- WebSockets for chat, presence, and typing indicators.
+- Redis as the pub/sub broker for all WebSocket events (mandatory
+  from Phase 1 — do not build on in-process state).
+- WebRTC with TURN/STUN for voice (Phase 5).
+
+### Queue / Job System Criteria
+- A durable job queue backed by Redis (e.g. BullMQ for Node).
+- Required for: email delivery, data export, notification dispatch,
+  content report processing, E2E key operations.
+
+### Monorepo Tooling Criteria
+- Turborepo or equivalent for monorepo task orchestration.
+- One `git clone` must be sufficient for all apps.
+- Each app must be independently deployable.
+
+### File Storage Criteria
+- Abstracted storage interface from day one.
+- Local disk for development, S3-compatible for production.
+- Binary file content must never be stored in the database.
+- Configuration via STORAGE_DRIVER, STORAGE_PATH, STORAGE_BUCKET env vars.
+
+====================================================================
+## MONOREPO STRUCTURE
+====================================================================
+
+The project must follow this structure. Do not deviate without
+documenting the reason in AGENT.md.
+```
+nexus/
+├── apps/
+│   ├── server/            # Backend: REST API + WebSocket + job workers
+│   ├── web/               # SPA: browser client
+│   ├── desktop/           # Electron shell (thin wrapper over web/)
+│   ├── mobile/            # React Native + Expo (iOS + Android)
+│   └── coturn/            # TURN/STUN server config (Phase 5)
+│
+├── packages/
+│   ├── shared/            # Types, constants, enums — used by all apps
+│   ├── i18n/              # Translation files + i18n utilities
+│   ├── api-client/        # Typed HTTP + WebSocket client
+│   ├── ui/                # Shared UI components (web + desktop)
+│   ├── ui-native/         # React Native equivalents of ui/ components
+│   ├── theme/             # Theme definitions, tokens, font configs
+│   ├── crypto/            # E2E encryption utilities (scaffold Phase 1,
+│   │                      # implement Phase 6) — shared across all clients
+│   └── accessibility/     # a11y utilities, focus management, ARIA helpers
+│
+├── infra/
+│   ├── docker/            # Dockerfiles (multi-stage)
+│   ├── nginx/             # Reverse proxy templates
+│   ├── systemd/           # Linux service unit files
+│   └── nssm/              # Windows service config
+│
+└── docs/
+    ├── API.md
+    ├── DEPLOYMENT.md
+    ├── ARCHITECTURE.md
+    └── TRANSLATORS.md
+```
+
+### Deployment Models
+
+**Model A — Simple Self-Host (default, recommended)**
+Backend serves compiled web client as static files at `/`.
+One Docker Compose stack. One domain. No CDN required.
+```
+https://chat.example.com/           → web client (static)
+https://chat.example.com/api/v1/    → REST API
+https://chat.example.com/ws/        → WebSocket
+```
+
+**Model B — Split Deployment (advanced)**
+Backend on one host, web client on CDN, desktop/mobile as
+distributed installers. Controlled by SERVE_STATIC=true|false.
+
+Both models are supported from Phase 1 via env config only.
+
+====================================================================
+## DATA MODEL REQUIREMENTS
+====================================================================
+
+These rules apply to every table in the schema, without exception,
+from the first migration.
+
+- Every table must have: created_at, updated_at, deleted_at (soft).
+- All PII fields must be annotated: -- PII: GDPR Article 4(1).
+- PII fields include: email, username, display name, avatar URL,
+  IP addresses, device identifiers, locale if linkable to identity.
+- User deletion triggers a cascading anonymisation process:
+  - PII replaced with anonymised placeholders.
+  - Message structure preserved for conversation integrity.
+  - Full erasure path available on explicit request (Right to Erasure).
+- IP addresses must never appear in plain-text log files.
+- No hardcoded secrets, credentials, or PII in source files.
+
+### E2E Encryption Schema Design (Phase 1 Decision)
+
+E2E encryption of messages and voice WILL be implemented in a future
+phase. The schema must be designed to support this without a rewrite.
+
+Specifically:
+- The messages table must include: content_encrypted (boolean,
+  default false), encryption_version (nullable string).
+- A separate user_keys table must be scaffolded in Phase 1:
+  user_id, key_type (identity|signed_prekey|one_time_prekey),
+  public_key (text), created_at, revoked_at.
+- A key_bundles table for the Signal Protocol-style prekey system.
+- Message content in Phase 1 is stored as plaintext (content column).
+- In the E2E phase, content becomes ciphertext and content_encrypted
+  becomes true. The schema change is additive, not destructive.
+- The packages/crypto/ package is scaffolded in Phase 1 as an empty
+  module with documented interfaces. Implemented in Phase 6.
+- Document the decision and the forward-compatibility design in
+  AGENT.md and ARCHITECTURE.md.
+
+### DATA-MAP.md
+
+A living document must record:
+- Every table name.
+- Every column that contains PII.
+- The legal basis for processing that data (GDPR Article 6).
+- The retention period for that data.
+- The erasure/anonymisation strategy.
+
+Updated after every migration.
+
+====================================================================
+## PRIVACY & LEGAL COMPLIANCE
+====================================================================
+
+Compliance with GDPR (EU), UK GDPR, and CCPA/CPRA is mandatory from
+the first line of code. This is non-negotiable at every phase.
+
+### Phase 1 Minimum Requirements
+- Explicit consent at registration (not pre-ticked, not bundled).
+- Linked privacy policy placeholder at registration.
+- Data minimisation: collect only what is strictly necessary.
+- Right to Erasure: users can request account deletion via UI.
+- Right to Data Portability (GDPR Article 20): data export scaffold
+  in Phase 1, UI in Phase 2.
+- Passwords hashed with Argon2id (bcrypt min cost 12 as fallback).
+- Sessions expire and are revocable (list of active sessions visible
+  to users in profile settings).
+- Rate limiting on ALL auth endpoints from Phase 1.
+- No PII in logs, error messages, or stack traces.
+
+### Content Safety and Legal Exposure
+- A content_reports table and POST /api/v1/messages/:id/report
+  endpoint must exist from Phase 1.
+- An abuse contact email must be documented in PRIVACY.md.
+- A documented operator process for responding to abuse reports.
+- A placeholder integration point for CSAM detection APIs (e.g.
+  PhotoDNA) that can be activated without schema changes.
+- These are operator obligations, not optional features.
+
+### Data Retention Policy
+- Messages: retained until deleted by user or admin (operator config).
+- Account data: retained until erasure requested.
+- Logs: maximum 30-day retention, zero PII.
+- Audit trails: retained per operator configuration.
+- Export jobs: download links expire after 7 days.
+
+### Documents
+- PRIVACY.md: created Phase 1, kept current every phase.
+- DATA-MAP.md: created Phase 1, updated after every migration.
+
+====================================================================
+## INTERNATIONALISATION & LOCALISATION
+====================================================================
+
+i18n is infrastructure, not a feature. It must be configured in
+Phase 1 even if only English ships initially. The cost of retrofitting
+it is prohibitive.
+
+### Rules (All Phases, No Exceptions)
+- Zero hardcoded UI strings anywhere in client code.
+- All strings must reference keys in packages/i18n/locales/.
+- Server returns error codes only (e.g. AUTH_INVALID_CREDENTIALS).
+  Clients look up translations. Never return translated error text
+  from the server. Adding a language must never require a server change.
+- Dates and times are stored and transmitted as UTC exclusively.
+  All formatting is performed client-side using the user's locale
+  and IANA timezone.
+- CSS must use logical properties throughout:
+  margin-inline-start not margin-left
+  padding-inline-end not padding-right
+  inset-inline-start not left
+  A linter rule must enforce this from Phase 1.
+- User profile stores: locale (BCP 47) and timezone (IANA tz name).
+- Locale detected from Accept-Language / device locale on first use.
+  User can override in settings.
+- Primary and fallback locale: en-GB.
+- APP_COMMUNITY_LABEL must have a corresponding key in every locale file.
+- ICU Message Format must be used for all strings involving
+  pluralisation, gender, or numeric interpolation.
+
+### Locale File Structure
+```
+packages/i18n/
+├── locales/
+│   ├── en-GB.json        # Primary / fallback
+│   ├── en-US.json
+│   ├── fr-FR.json
+│   └── ...
+├── index.ts              # Initialisation, exports
+├── types.ts              # Auto-generated key types
+└── docs/TRANSLATORS.md   # Guide for community contributors
+```
+
+### Recommended Framework
+i18next — works identically in Node.js, React, React Native, and
+Electron. Single framework for all apps in the monorepo.
+
+### Phase Allocation
+- Phase 1: Framework installed, en-GB.json scaffolded with all
+  namespaces, zero hardcoded strings, CSS linter rule active.
+- Phase 2: Language selector in UI, en-US.json as second locale,
+  RTL smoke test, locale stored on profile.
+- Phase 3+: Community translation process, Weblate/Crowdin integration.
+
+====================================================================
+## ACCESSIBILITY
+====================================================================
+
+Accessibility is a legal requirement and an architectural constraint.
+It cannot be retrofitted. Build it correctly once.
+
+### Legal Basis
+- EU: European Accessibility Act (EAA), in force June 2025.
+- UK: Equality Act 2010.
+- USA: ADA Title III (increasingly applied to web and mobile apps).
+- WCAG 2.1 Level AA is the minimum compliance target.
+
+### Structural Rules (All Phases, No Exceptions)
+- Semantic HTML everywhere. No div soup. Use: nav, main, article,
+  section, button, dialog, header, footer, aside, figure.
+- All interactive elements must be keyboard navigable.
+- Focus must be managed explicitly for:
+  - Modal dialogs (focus trap on open, return on close).
+  - Dropdown menus (arrow key navigation).
+  - Toast notifications (announced to screen readers).
+  - Route changes (focus moved to main content or page heading).
+- ARIA attributes used where native semantics are insufficient.
+  Prefer correct HTML semantics over ARIA. Never use ARIA to paper
+  over incorrect HTML structure.
+- No information conveyed by colour alone. Always pair colour with
+  text, icon, or pattern.
+- All images must have descriptive alt text. Decorative images: alt="".
+- All form fields must have associated labels (not placeholder only).
+- Minimum touch target size: 44×44px (WCAG 2.5.5, Apple HIG,
+  Material Design). Applies to mobile and desktop.
+- Colour contrast ratios enforced:
+  - Normal text: minimum 4.5:1 against background.
+  - Large text (18px+ regular or 14px+ bold): minimum 3:1.
+  - UI components and focus indicators: minimum 3:1.
+
+### Theme and Font System
+The theme system must be designed from Phase 1 to support multiple
+simultaneous concerns: visual preference, accessibility, and
+branding. The following must all be configurable without code changes:
+
+**Themes (built-in, Phase 1):**
+- Dark (default — Discord-like)
+- Light
+- High Contrast Dark (WCAG AAA contrast ratios)
+- High Contrast Light (WCAG AAA contrast ratios)
+
+**Additional themes (Phase 2):**
+- Operator-defined custom themes via CSS custom properties.
+- Theme stored on user profile, synced across devices.
+
+**Font System (Phase 1):**
+The font system must support selection between:
+- System default (OS default sans-serif)
+- Inter (clean, highly legible for UI)
+- OpenDyslexic (specifically designed to reduce reading errors
+  for dyslexic users — must be bundled, not CDN-dependent)
+- Atkinson Hyperlegible (designed for low-vision users)
+- Monospace option for code-heavy users
+
+Font size: user-configurable base size (small / medium / large /
+extra-large). All sizing in rem, never px. Never override the
+browser/OS default font size — respect the user's system settings.
+
+Line height and letter spacing: configurable for dyslexia support.
+Recommended dyslexia profile: font OpenDyslexic, line-height 1.8,
+letter-spacing 0.12em, word-spacing 0.16em.
+
+**Reduced Motion:**
+All animations must respect prefers-reduced-motion. No animation
+is decorative enough to ignore this. Provide instant transitions
+as the fallback. Configurable as a user preference in addition to
+respecting the OS setting.
+
+### packages/accessibility/
+A shared package providing:
+- Focus trap utility (used by modal, dropdown, drawer components).
+- Screen reader announcement utility (aria-live region management).
+- Keyboard navigation utilities (arrow key handlers, roving tabindex).
+- Skip navigation link component.
+- Shared focus visible styles.
+
+### Testing Requirements
+- eslint-plugin-jsx-a11y (web) and equivalent for React Native.
+- Automated contrast checking in the CI pipeline.
+- Manual keyboard navigation pass before each phase is marked complete.
+- Screen reader testing with:
+  - NVDA + Chrome (Windows)
+  - VoiceOver + Safari (macOS/iOS)
+  - TalkBack (Android)
+- An ACCESSIBILITY.md document maintained with known issues and
+  testing status per platform.
+
+### ACCESSIBILITY.md
+Created in Phase 1. Records:
+- Current WCAG 2.1 AA compliance status.
+- Known issues and their priority.
+- Screen reader test results per platform.
+- Font and theme options available.
+
+====================================================================
+## OBSERVABILITY & OPERATIONAL HEALTH
+====================================================================
+
+A system you cannot see inside is a system you cannot operate.
+Observability is infrastructure, not a feature.
+
+### Structured Logging (Phase 1)
+- Every log line must be machine-readable JSON.
+- Required fields on every log line:
+  timestamp (ISO 8601 UTC), level, request_id, event, duration_ms.
+- Optional contextual fields: guild_id, channel_id, user_id_hash
+  (SHA-256 of user ID — never the raw ID or email).
+- Never log: passwords, tokens, full IP addresses, email addresses,
+  message content, or any PII.
+- Log driver configurable via LOG_DRIVER=json|pretty|silent env var.
+  pretty for development, json for production.
+- Log levels: error, warn, info, debug. Configurable via LOG_LEVEL.
+
+### Request Tracing (Phase 1)
+- Every HTTP request receives a unique request_id (UUID v4).
+- request_id propagates through all log lines for that request.
+- request_id returned in response header: X-Request-Id.
+- request_id included in all WebSocket session logs.
+- When a user reports a bug with their request_id, every log line
+  for that request must be findable in under 10 seconds.
+
+### Health Check Endpoint (Phase 1)
+GET /health must return:
+```json
+{
+  "status": "ok" | "degraded" | "error",
+  "version": "1.0.0",
+  "checks": {
+    "database": "ok" | "error",
+    "redis": "ok" | "error",
+    "storage": "ok" | "error"
+  },
+  "uptime_seconds": 12345
+}
+```
+Used by Docker health checks, load balancers, and monitoring tools.
+A degraded state (some checks failing) returns HTTP 200.
+An error state (critical failure) returns HTTP 503.
+
+### Metrics (Phase 1 scaffold, Phase 2 full)
+- Prometheus-compatible /metrics endpoint scaffolded in Phase 1.
+- Core metrics exposed in Phase 2: request count, request latency,
+  WebSocket connection count, queue depth, error rate.
+
+### Error Tracking (Phase 1)
+- All unhandled errors must be caught and logged with full context.
+- A pluggable error tracking interface supporting Sentry (cloud) or
+  GlitchTip (self-hosted) via SENTRY_DSN env var (optional).
+- If SENTRY_DSN is not set, errors are logged only.
+
+====================================================================
+## REAL-TIME ARCHITECTURE
+====================================================================
+
+### Redis Pub/Sub — Mandatory from Phase 1
+
+WebSocket connections are stateful. Without a pub/sub broker, running
+more than one backend process means messages only reach users
+connected to the same process. This is an architectural flaw that
+cannot be patched — it must be designed correctly from the start.
+
+- Redis is the pub/sub broker for all WebSocket events.
+- All event emission goes through the pub/sub layer, even in
+  single-process deployments.
+- Presence state (online/offline/idle) stored in Redis, not
+  in-process memory.
+- Redis is in the Docker Compose stack from Phase 1.
+
+### Event Bus and Notification Pipeline
+
+Every significant system event emits a typed event to the job queue.
+Workers consume from the queue and route to delivery channels.
+This is designed once. Adding a new delivery channel (e.g. mobile
+push in Phase 2) means adding a worker, not modifying the event.
+```
+Message sent
+  └─► Event: MESSAGE_CREATED (to queue)
+          ├─► WebSocket worker: deliver to connected Members
+          ├─► @mention worker: check for mentions, notify
+          ├─► Email worker: digest for offline Members (Phase 2)
+          └─► Push worker: mobile push notification (Phase 2)
+
+User joined Community
+  └─► Event: MEMBER_JOINED
+          ├─► WebSocket worker: broadcast to Community Members
+          └─► Email worker: welcome email (if configured)
+```
+
+Event types must be defined as an enum in packages/shared/ and
+used consistently across all producers and consumers.
+
+### Queue System
+- BullMQ (Node) or equivalent for chosen stack.
+- Backed by Redis.
+- Queue dashboard (Bull Board or equivalent) available at
+  /admin/queues (owner-only, Phase 1 scaffold).
+- Failed jobs must be retried with exponential backoff.
+- Dead-letter queue for jobs that exhaust retries.
+
+====================================================================
+## EMAIL SERVICE
+====================================================================
+
+Email is required for: password reset, invite links, account
+verification, notification digests, data export download links.
+It must be abstracted from day one.
+
+### Architecture
+- One EmailService module with a single interface:
+  send(to: string, templateName: string, data: object, locale: string)
+- Templates stored as files in apps/server/email-templates/{locale}/
+  Never as string literals in code.
+- Each template must exist in en-GB at minimum.
+  Additional locales added as translations become available.
+
+### Drivers (configured via EMAIL_DRIVER env var)
+- log: prints email content to console. DEFAULT for development.
+  No email infrastructure required in local dev.
+- smtp: standard SMTP. Configuration via SMTP_* env vars.
+- ses: AWS SES. Configuration via AWS_* env vars.
+- mailgun: Mailgun API. Configuration via MAILGUN_* env vars.
+
+### Phase 1 Templates Required
+- welcome.html (registration confirmation)
+- password-reset.html
+- invite.html (guild invite link)
+
+====================================================================
+## CLIENT VERSION MANAGEMENT
+====================================================================
+
+Desktop and mobile clients are installed on user devices. Unlike a
+web app, you cannot force an update. This creates API compatibility
+concerns that must be handled from the first release.
+
+### Client Version Header
+Every API request from desktop and mobile clients must include:
+X-Client-Version: {semver} (e.g. X-Client-Version: 1.2.0)
+X-Client-Platform: web | desktop-win | desktop-linux | desktop-mac
+                   | mobile-ios | mobile-android
+
+### Server Response Headers
+Every API response must include:
+X-Api-Version: 1
+X-Min-Client-Version: {semver} — minimum supported client version
+X-Latest-Client-Version: {semver} — current latest release
+
+### Client Behaviour
+- If client version < X-Min-Client-Version:
+  Block the UI. Show "Please update your app to continue."
+  Provide a download link.
+- If client version < X-Latest-Client-Version (but >= minimum):
+  Show a non-blocking "Update available" banner.
+- These checks must be implemented in packages/api-client/ and
+  handled identically by web, desktop, and mobile clients.
+
+### Auto-Updater
+- Electron: electron-updater configured from Phase 1.
+- Mobile: Expo OTA updates for JS-layer changes; App Store/Play
+  Store for native changes.
+- Update server URL configured via AUTO_UPDATE_URL env var.
+- Operators can host their own update server or point to GitHub
+  Releases.
+
+### API Compatibility Matrix
+A docs/API-COMPATIBILITY.md document records:
+- Which client versions are compatible with which API versions.
+- Deprecation dates for old API versions.
+- Updated at the start of every phase.
+
+====================================================================
+## DATA PORTABILITY & EXPORT
+====================================================================
+
+GDPR Article 20 — Right to Data Portability — is a legal requirement.
+The export system must be designed in Phase 1 even if the UI ships
+in Phase 2.
+
+### data_export_jobs Table (Phase 1)
+user_id, status (pending|processing|complete|failed|expired),
+requested_at, completed_at, download_token (UUID), expires_at,
+file_path (on storage), file_size_bytes.
+
+### Export Worker (Phase 1)
+- Triggered by a job queue event.
+- Serialises all user data: profile, messages, guild memberships,
+  uploaded files metadata.
+- Output format: JSON (GDPR Article 20 requires a common,
+  machine-readable format).
+- Stores the archive via the storage abstraction layer.
+- Sets a 7-day expiry on the download link.
+- Sends the user an email with the download link when complete.
+
+### User-Facing Flow (Phase 2 UI)
+- "Download my data" button in account settings.
+- Progress indicator (pending → processing → ready).
+- Download link (expires after 7 days).
+- User notified by email and in-app notification when ready.
+
+====================================================================
+## END-TO-END ENCRYPTION STRATEGY
+====================================================================
+
+E2E encryption of messages and voice IS a confirmed future
+requirement. The implementation is deferred to Phase 6, but every
+Phase 1 decision must be compatible with this future state.
+
+### What This Means for Phase 1
+
+**Schema:**
+- messages table includes: content (text — plaintext in Phase 1,
+  ciphertext in Phase 6), content_encrypted (boolean, default false),
+  encryption_version (nullable varchar — e.g. "signal-v1").
+- user_keys table scaffolded: user_id, device_id, key_type
+  (identity|signed_prekey|one_time_prekey), public_key (text),
+  created_at, revoked_at.
+- key_bundles table scaffolded: user_id, device_id, bundle (jsonb),
+  created_at.
+
+**packages/crypto/ — scaffolded in Phase 1, implemented in Phase 6:**
+- Defines the interfaces: KeyPair, EncryptedMessage, KeyBundle.
+- Documents the chosen protocol (Signal Protocol / Double Ratchet).
+- Exports stub functions that throw NotImplementedError.
+- This ensures all clients import from the same package and cannot
+  accidentally implement incompatible crypto.
+
+**Key Management Decisions (documented in AGENT.md, Phase 1):**
+- Protocol: Signal Protocol (Double Ratchet + X3DH).
+- Key storage: client-side only. The server never sees private keys.
+- Multi-device: each device has its own key pair. Key bundles
+  published to server for distribution to other clients.
+- Key backup/recovery: user-defined passphrase-encrypted backup
+  (Phase 6 design decision — documented as open).
+- Moderation implication: E2E encrypted channels cannot be
+  server-side moderated. Design must support channel-level choice:
+  encrypted (private DMs) vs. unencrypted (guild channels).
+  This mirrors the Signal/WhatsApp model.
+
+====================================================================
+## DEVELOPER EXPERIENCE
+====================================================================
+
+The target for local development:
+```
+git clone https://github.com/org/nexus
+cd nexus
+cp .env.example .env
+docker compose -f docker-compose.dev.yml up
+```
+
+Result: fully working application at http://localhost:3000
+with seed data, hot reload, and no manual steps.
+
+### Requirements
+- Database migrations run automatically on server startup.
+- A seed script creates: one admin user, one sample Community, three
+  Channels, ten sample Messages. Accessible at http://localhost:3000
+  immediately after `docker compose up`.
+- .env.example must have working defaults for every non-secret
+  configuration value. Secrets (e.g. JWT_SECRET) must have clearly
+  commented placeholder values.
+- Mandatory env vars must cause a startup failure with a clear,
+  human-readable error message if missing or invalid.
+- Hot reload: backend restarts on file change, web client has HMR.
+- Mobile: Expo Go for development. No Xcode or Android Studio
+  required for basic development.
+- A Makefile or equivalent task runner for common operations:
+  make dev, make test, make migrate, make seed, make build.
+
+====================================================================
+## PHASE 1 — TRUE MVP
+====================================================================
+
+Phase 1 is intentionally narrow. Resist adding anything not listed.
+Features not listed here belong in a later phase.
+
+---
+
+### Phase 1A — Core Foundation
+
+**Task 1.1 — Project Scaffold & Tooling**
+- Initialise monorepo with Turborepo (or justified alternative).
+- Create all app and package directories per the structure above.
+- Configure: linting (ESLint), formatting (Prettier), TypeScript,
+  path aliases, shared tsconfig.
+- Install i18n framework (i18next). Configure for server, web,
+  and mobile. Create en-GB.json with empty namespace scaffolds.
+- Install and configure packages/accessibility/ with stub exports.
+- Install and configure packages/crypto/ with stub exports and
+  interface definitions. Document Signal Protocol choice.
+- Install and configure packages/theme/ with four built-in themes
+  (dark, light, high-contrast-dark, high-contrast-light) and
+  font definitions (system, Inter, OpenDyslexic, Atkinson Hyperlegible).
+- Create Makefile with: dev, test, migrate, seed, build, lint targets.
+- Create Docker Compose dev stack: server, web, PostgreSQL, Redis.
+- Create all living documents with initial content:
+  README.md, AGENT.md, MEMORY.md, HANDOVER.md,
+  projectprogress.md (all phases + tasks marked [ ] New),
+  DATA-MAP.md, PRIVACY.md, ACCESSIBILITY.md,
+  docs/API.md, docs/DEPLOYMENT.md, docs/ARCHITECTURE.md,
+  docs/TRANSLATORS.md, docs/API-COMPATIBILITY.md,
+  .env.example (all variables documented).
+- Git init, .gitignore, first commit.
+- Commit: chore: initialise monorepo scaffold and tooling
+
+**Task 1.2 — Database Schema (Core Tables)**
+- Tables: users, user_keys, key_bundles, sessions, guilds,
+  guild_members, channels, categories, messages, data_export_jobs,
+  content_reports, user_preferences.
+- E2E-compatible schema on messages (content, content_encrypted,
+  encryption_version).
+- Soft deletes and audit timestamps on all tables.
+- PII fields annotated per the data model requirements.
+- DATA-MAP.md updated with every table, PII fields, legal basis,
+  retention period, and erasure strategy.
+- Migration system configured, first migration committed.
+- Commit: feat: add core database schema with E2E scaffold and PII docs
+
+**Task 1.3 — Authentication**
+- Registration: email + password + explicit consent checkbox.
+  Consent must be a separate, unchecked field.
+- Login, logout, session management.
+- Password hashing: Argon2id (bcrypt min cost 12 as fallback).
+- Session expiry (configurable, default 30 days).
+- Session list: users can see and revoke all active sessions.
+- Rate limiting on /api/v1/auth/* (configurable via env vars).
+- Basic profile: username, display name, optional avatar (storage
+  abstracted), locale (default en-GB), timezone (default UTC).
+- Email verification scaffold (email sent, token stored). UI Phase 2.
+- Data export request endpoint: POST /api/v1/account/export.
+  Creates data_export_jobs record. Worker scaffold.
+- Account deletion endpoint: DELETE /api/v1/account.
+  Triggers anonymisation pipeline.
+- Commit: feat: implement authentication, sessions, and account lifecycle
+
+**Task 1.4 — Email Service**
+- Implement EmailService with log and smtp drivers.
+- log driver active by default in development.
+- Templates: welcome.html, password-reset.html in en-GB.
+- Password reset flow: request reset, validate token, set new password.
+- Commit: feat: add email service and password reset flow
+
+**Task 1.5 — Community Management**
+- Create a Community (creator assigned as Owner role).
+- List Communitys the authenticated user belongs to.
+- Community settings: name, description (APP_COMMUNITY_LABEL-aware in all
+  UI strings, never hardcoded).
+- Commit: feat: add guild creation and membership
+
+**Task 1.6 — Invite Links**
+- Generate a unique invite token per Community (Owner only).
+- Join a Community via invite link (authenticated users only).
+- Invite stored with: token, guild_id, created_by, created_at.
+  Expiry and use limits in Phase 2.
+- Commit: feat: implement basic invite link system
+
+**Task 1.7 — Channels (Text Only)**
+- Create, list, delete text channels within a Community.
+- Channels have: name, type (text|forum|voice — voice Phase 5),
+  category_id (nullable), sort_order (integer).
+- Owner-only: create and delete channels.
+- Commit: feat: add text channel management
+
+**Task 1.8 — Real-time Messaging**
+- WebSocket server with Redis pub/sub for all event distribution.
+- Send and receive messages in text channels.
+- Message history: paginated, last 50 on load, cursor-based
+  pagination for infinite scroll.
+- Presence: online/offline/idle per Community Member (stored in Redis).
+- Typing indicators: start/stop events via WebSocket.
+- All WebSocket events defined as typed enums in packages/shared/.
+- Commit: feat: implement real-time messaging with Redis pub/sub
+
+**Task 1.9 — Notifications and Event Pipeline**
+- Event bus: all significant events emit to BullMQ queue.
+- Event types defined in packages/shared/events.ts.
+- WebSocket delivery worker: routes MESSAGE_CREATED etc. to
+  connected clients via Redis pub/sub.
+- Email delivery worker: scaffold only (no email events yet).
+- Push notification worker: scaffold only.
+- Failed job handling: exponential backoff, dead-letter queue.
+- Commit: feat: add event pipeline and notification worker scaffold
+
+**Task 1.10 — Basic Permissions**
+- Owner role: full Community control (channels, invites, settings).
+- Member role: read channels, send messages.
+- All permission checks enforced server-side on every route.
+- Never trust client-side permission state for access control.
+- Commit: feat: add server-side role-based permission enforcement
+
+**Task 1.11 — Content Reporting**
+- POST /api/v1/messages/:id/report endpoint.
+- content_reports table populated.
+- Abuse email configured via ABUSE_CONTACT_EMAIL env var.
+- Documented in PRIVACY.md.
+- Commit: feat: add content reporting endpoint and operator guidance
+
+**Task 1.12 — Observability**
+- Structured JSON logging on all server operations.
+- Request ID middleware (generates UUID, attaches to all logs,
+  returns as X-Request-Id response header).
+- GET /health endpoint with database and Redis checks.
+- GET /metrics stub (Prometheus format, Phase 2 full implementation).
+- Error tracking: pluggable via SENTRY_DSN env var, logs-only fallback.
+- Commit: feat: add structured logging, health check, and request tracing
+
+**Task 1.13 — Web Client (MVP UI)**
+- Login and registration screens.
+  Registration includes: consent checkbox, locale selector.
+- Community list sidebar (label from APP_COMMUNITY_LABEL).
+- Channel list sidebar.
+- Message area with real-time updates, typing indicators, presence.
+- Basic user profile: avatar, display name, font selector,
+  theme selector (all four themes), font size selector,
+  reduced motion toggle, language selector.
+- Skip navigation link (first focusable element on every page).
+- All strings from i18n keys. Zero hardcoded English strings.
+- Keyboard navigation fully functional throughout.
+- Accessible focus management for all interactive elements.
+- CSS logical properties throughout. RTL layout supported.
+- Commit: feat: implement MVP web client with full a11y and i18n
+
+**Task 1.14 — Desktop Client (MVP Shell)**
+- Electron shell wrapping the web client.
+- First launch: prompt for server URL (supports any instance).
+- System tray icon: show/hide window, quit.
+- Desktop OS notifications (scaffold — events wired in Phase 2).
+- Auto-updater: electron-updater configured. Update server URL
+  via AUTO_UPDATE_URL env var.
+- X-Client-Version and X-Client-Platform headers on all requests.
+- Packaged for Windows (.exe), Linux (.AppImage, .deb), macOS (.dmg).
+- Commit: feat: add Electron desktop client with auto-update
+
+**Task 1.15 — Mobile Client (MVP Shell)**
+- React Native + Expo project in apps/mobile/.
+- Shares: packages/api-client, packages/i18n, packages/ui-native,
+  packages/theme, packages/shared.
+- Screens: login, register, guild list, channel list, message view.
+- Real-time messaging via WebSocket (same api-client as web).
+- X-Client-Version and X-Client-Platform headers on all requests.
+- Accessibility: VoiceOver/TalkBack support, minimum touch targets.
+- Font and theme selection matching web client options.
+- Expo Go compatible for development.
+- Commit: feat: add React Native mobile client MVP
+
+---
+
+### Phase 1B — Channel Organisation
+
+**Task 1.16 — Categories**
+- Create, rename, delete categories within a Community.
+- Channels assignable to a category.
+- Categories have a sort_order.
+- Commit: feat: add channel categories
+
+**Task 1.17 — Channel Ordering**
+- Channels and categories have integer sort_order.
+- Owner can reorder via API (drag-and-drop UI in Phase 2).
+- Commit: feat: implement channel and category ordering
+
+**Task 1.18 — Forum Channels (Lite)**
+- Channels can be designated as Forum type.
+- Forum channels support: Thread (title + body) + Replies.
+- List threads, open thread, post reply.
+- Same real-time infrastructure as text channels.
+- Commit: feat: add forum channel type with threads and replies
+
+====================================================================
+## TESTING REQUIREMENTS
+====================================================================
+
+No phase is complete until its critical paths have test coverage.
+Tests are not optional. A failing test is a blocker, not a note.
+
+### Required Coverage
+- Unit tests: auth flows, permission checks, invite token generation
+  and validation, data anonymisation pipeline, email service drivers,
+  event emission, queue job handlers.
+- Integration tests: message send/receive end-to-end, Community CRUD,
+  channel CRUD, WebSocket connection and message delivery,
+  health check endpoint, rate limiting behaviour.
+- Accessibility tests: automated contrast checks, jsx-a11y rule
+  enforcement in CI.
+- Client version header validation.
+
+### Standards
+- Use whatever testing framework is idiomatic for the chosen stack.
+  (Vitest + Supertest for Node; Go test for Go; etc.)
+- Tests must pass in CI before any phase is marked Complete.
+- Mobile: Detox or Maestro for E2E tests (Phase 2+).
+- Test coverage reported and tracked. No coverage regression between
+  phases.
+
+====================================================================
+## DEPLOYMENT & SELF-HOSTING
+====================================================================
+
+### Local Development
+- `docker compose -f docker-compose.dev.yml up` starts everything.
+- Migrations run automatically on server startup.
+- Seed script runs automatically if database is empty.
+- Hot reload: backend on file change, web client via HMR.
+- Mobile: Expo Go, no native toolchain required for basic work.
+
+### Production — Linux
+- docker-compose.yml for full production stack.
+- Systemd service unit files in infra/systemd/.
+- Nginx reverse proxy config template in infra/nginx/.
+- SSL via certbot/Let's Encrypt (documented in DEPLOYMENT.md).
+- PostgreSQL via system package or Docker.
+
+### Production — Windows
+- Docker Desktop + docker-compose.yml (primary recommendation).
+- NSSM service wrapper as non-Docker alternative (infra/nssm/).
+- All Windows-specific differences documented explicitly.
+- Path separator and environment variable quirks documented.
+
+### Docker
+- Multi-stage Dockerfile for server (build + minimal runtime).
+- Multi-stage Dockerfile for web client (build + nginx serve).
+- docker-compose.yml (production): server, web, postgres, redis.
+- docker-compose.dev.yml (development): adds hot reload, dev tools.
+- All image versions pinned (no :latest tags in production).
+- Reproducible builds required.
+
+### Mobile Distribution
+- iOS: App Store and/or TestFlight.
+- Android: Google Play Store and/or direct APK.
+- Operators may configure a custom update URL for OTA updates.
+- Build pipeline documented in docs/DEPLOYMENT.md.
+
+====================================================================
+## LATER PHASES — OUTLINE ONLY
+====================================================================
+
+### Phase 2 — UX, Stability & Moderation
+- Improved Community and channel management UI.
+- Drag-and-drop reordering for channels and categories.
+- Invite link expiry, max uses, and revocation.
+- Basic kick/ban and moderation logs.
+- Language selector in user settings. en-US.json as second locale.
+- RTL smoke test.
+- Data export UI ("Download my data" in account settings).
+- Email verification UI flow.
+- Desktop OS notification event wiring.
+- Mobile push notifications (FCM/APNs via Expo).
+- Channel descriptions, icons, and visibility toggles.
+- Prometheus /metrics full implementation.
+
+### Phase 3 — Central Authentication + OAuth
+- Optional shared central auth server for multi-instance deployments.
+- OAuth: Microsoft, Google, Apple, LinkedIn.
+- Local-instance auth or central auth, configurable per instance.
+- Biometric auth on mobile (Face ID, fingerprint).
+- Full GDPR/CCPA compliance for all OAuth flows.
+
+### Phase 4 — Message Editing, Deletion & Rich Permissions
+- Users edit/delete their own messages.
+- Edit history (operator-configurable retention).
+- Per-channel permission overrides per role.
+- Permissions: view, post, reply, manage threads, manage channels,
+  manage members.
+- Applies to: chat messages, forum threads, forum replies.
+
+### Phase 5 — Voice & Media
+- Voice channels using WebRTC.
+- TURN/STUN server setup (coturn, documented in infra/coturn/).
+- File uploads: images, documents, via storage abstraction.
+- Media previews: images, video, link unfurling.
+- Configurable max file size and allowed MIME types per instance.
+- Background audio on mobile.
+- Voice on desktop and mobile clients.
+
+### Phase 6 — End-to-End Encryption
+- Implement Signal Protocol (Double Ratchet + X3DH) for DMs.
+- packages/crypto/ fully implemented.
+- Key exchange, key rotation, multi-device key distribution.
+- Key backup with passphrase-encrypted recovery.
+- Community channels remain unencrypted (moderation requirement).
+  DMs encrypted by default.
+- Voice encryption for E2E voice calls.
+- Migration path: existing messages remain plaintext;
+  new messages encrypted where applicable.
+
+### Phase 7 — Advanced Moderation & Compliance
+- Full custom role system (colour, hierarchy, per-channel overrides).
+- Moderation dashboard: warnings, mutes, bans, appeals.
+- Audit log: every action with actor, reason, timestamp.
+- Rate limiting per user per channel.
+- Content filtering integration (configurable, operator-opt-in).
+- CSAM detection API integration (PhotoDNA or equivalent).
+- DSA/Online Safety Act compliance reporting tools.
+
+### Phase 8 — Optional Peer-to-Peer Architecture
+NOTE: This phase must not influence any design decision before
+Phase 7 is complete. Do not allow P2P considerations to creep
+into earlier phases.
+
+- Explore replacing the dedicated Host with always-on client
+  instances as the source of truth.
+- Peer discovery, sync protocols, conflict resolution,
+  distributed message history.
+- Dedicated Hosts become optional, not required.
+- Document trade-offs vs the centralised model honestly.
+
+====================================================================
+## WORKFLOW & BEHAVIOUR RULES
+====================================================================
+
+### Session Resumption — MANDATORY AT EVERY NEW SESSION
+At the start of every new conversation:
+1. Read projectprogress.md — establish current phase and task.
+2. Read AGENT.md — re-establish stack decisions and conventions.
+3. Read MEMORY.md — pick up cross-session notes and open questions.
+4. Summarise your understanding of current state to the user.
+5. Confirm before proceeding. Never assume a task is complete.
+6. Verify file existence before marking anything as done.
+
+### Within Each Task
+1. State what you are about to implement and why.
+2. Flag known pitfalls and design risks BEFORE writing code.
+3. Show all new or modified files with complete content.
+4. Explain key design decisions inline as code comments or prose.
+5. Propose a Git commit message.
+6. Update projectprogress.md immediately after completing the task.
+
+### Pitfall Detection — Always Active
+Before every implementation:
+- Identify known failure modes for the chosen approach.
+- State them explicitly.
+- Never silently proceed with a known risk.
+- If a decision has long-term consequences (schema, API shape,
+  crypto), say so and confirm before proceeding.
+
+### Git Commit Conventions
+All commits use these prefixes. One concern per commit.
+
+- feat:      New user-facing feature or functionality.
+- fix:       Bug fix.
+- chore:     Tooling, config, dependencies, non-functional.
+- refactor:  Restructuring with no behaviour change.
+- docs:      Documentation only.
+- test:      Tests only.
+- security:  Auth, rate limiting, sanitisation, encryption.
+- a11y:      Accessibility improvements.
+- i18n:      Translation and localisation changes.
+- perf:      Performance improvements.
+
+### Progress Tracking
+projectprogress.md is the single source of truth. Always current.
+
+Task statuses:
+[ ] New | [~] In Progress | [x] Complete | [!] Blocked
+
+Each task entry includes:
+- Status
+- Blockers (if any)
+- Dependencies
+- Notes and decisions made
+- Technical debt incurred (if any)
+
+At the top of the file: a "Current Focus" section showing the
+active phase, active task, and the last completed task.
+
+At the end of each phase:
+- Summarise what was built.
+- Record all known technical debt in the Technical Debt Log
+  (append-only section at the bottom of projectprogress.md).
+- Confirm all tests pass.
+- Describe what the next phase begins with.
+
+====================================================================
+## LIVING DOCUMENTS
+====================================================================
+
+| Document                  | Purpose                                  |
+|---------------------------|------------------------------------------|
+| README.md                 | Overview, features, quick start.         |
+| AGENT.md                  | Stack decisions, conventions, arch notes.|
+| MEMORY.md                 | Cross-session notes, open questions.     |
+| HANDOVER.md               | Context for a new developer.             |
+| projectprogress.md        | Phase/task tracking. Single truth.       |
+| DATA-MAP.md               | Tables, PII fields, legal basis.         |
+| PRIVACY.md                | Privacy documentation, operator guide.  |
+| ACCESSIBILITY.md          | a11y compliance status, test results.    |
+| docs/API.md               | REST API reference (built as we go).     |
+| docs/API-COMPATIBILITY.md | Client version compatibility matrix.     |
+| docs/DEPLOYMENT.md        | Full deployment guide (Linux + Windows). |
+| docs/ARCHITECTURE.md      | System design, E2E crypto design.        |
+| docs/TRANSLATORS.md       | Guide for community translators.         |
+| .env.example              | All env vars with explanatory comments.  |
+
+====================================================================
+## API DESIGN STANDARDS
+====================================================================
+
+- All routes versioned: /api/v1/...
+- Consistent JSON envelope on every response:
+```json
+{
+  "success": true,
+  "data": { },
+  "error": null,
+  "meta": {
+    "pagination": {
+      "cursor": "...",
+      "has_more": true
+    }
+  }
+}
+```
+
+- Error response:
+```json
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "AUTH_INVALID_CREDENTIALS",
+    "message": "Invalid email or password."
+  },
+  "meta": null
+}
+```
+
+Error codes are SCREAMING_SNAKE_CASE machine-readable identifiers.
+The message field is English only — clients translate using the code.
+
+- Authentication: Bearer token (JWT or opaque session token —
+  decide in Task 1.3 and document in AGENT.md).
+- HTTP status codes must be semantically correct.
+- Cursor-based pagination for all list endpoints.
+- All endpoints documented in docs/API.md as they are built.
+- Required request headers:
+  Content-Type: application/json
+  Authorization: Bearer {token}
+  X-Client-Version: {semver} (desktop + mobile only)
+  X-Client-Platform: {platform}
+  Accept-Language: {bcp47} (used if user locale not in session)
+
+====================================================================
+## START HERE
+====================================================================
+
+Complete these steps in order. Do not skip or reorder.
+
+**Step 1 — Stack Decision**
+Evaluate Node.js (Fastify), Go, and Elixir/Phoenix against every
+criterion in the TECH STACK section.
+State your choice. Justify it against each criterion explicitly.
+Write the decision to AGENT.md. Do not proceed until this is done.
+
+**Step 2 — Phase Confirmation**
+Present the phase breakdown as defined in this document.
+Note any concerns or recommended adjustments.
+Await confirmation (or proceed if unambiguous).
+
+**Step 3 — Project Initialisation**
+Create the full directory structure.
+Create all living documents with initial content.
+projectprogress.md: all phases and tasks marked [ ] New.
+Git init, .gitignore, initial commit.
+
+**Step 4 — Begin Phase 1A, Task 1.1**
+Follow the Within Each Task workflow.
+Do not proceed to Task 1.2 until Task 1.1 is fully committed
+and projectprogress.md is updated.
+Proceed through tasks sequentially unless a dependency forces
+a different order (document the reason if so).

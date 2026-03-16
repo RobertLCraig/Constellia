@@ -1,0 +1,24 @@
+[Unit]
+Description=Constellia — self-hostable community platform
+After=network.target postgresql.service redis.service
+
+[Service]
+Type=simple
+User=constellia
+WorkingDirectory=/opt/constellia/apps/server
+EnvironmentFile=/opt/constellia/.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=constellia
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/constellia/uploads
+
+[Install]
+WantedBy=multi-user.target

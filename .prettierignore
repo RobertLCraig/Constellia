@@ -1,0 +1,8 @@
+node_modules
+dist
+build
+.expo
+coverage
+.turbo
+*.generated.ts
+pnpm-lock.yaml

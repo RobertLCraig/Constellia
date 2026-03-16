@@ -1,0 +1,65 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+.expo/
+*.tsbuildinfo
+
+# Environment — NEVER commit secrets
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+logs/
+
+# Turborepo cache
+.turbo/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploads (local storage driver)
+uploads/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# Electron build output
+apps/desktop/dist/
+apps/desktop/.webpack/
+
+# Expo
+apps/mobile/.expo/
+apps/mobile/ios/
+apps/mobile/android/
+
+# Prisma generated client
+apps/server/node_modules/.prisma/
+
+# Test coverage
+coverage/
+
+# Temporary files
+tmp/
+temp/

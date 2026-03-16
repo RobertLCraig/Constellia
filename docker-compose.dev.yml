@@ -1,0 +1,110 @@
+version: "3.9"
+
+# Development Docker Compose stack
+# All services with hot reload, dev tools, and seed data.
+# Run: docker compose -f docker-compose.dev.yml up
+
+services:
+  # ─────────────────────────────────────────────────────────────────────────
+  # Backend — Fastify API + WebSocket + BullMQ workers
+  # ─────────────────────────────────────────────────────────────────────────
+  server:
+    build:
+      context: .
+      dockerfile: infra/docker/server.dev.Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/server:/app/apps/server
+      - ./packages:/app/packages
+      - /app/apps/server/node_modules
+      - /app/node_modules
+      - uploads:/app/uploads
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://constellia:constellia@postgres:5432/constellia
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-secret-change-in-production-minimum-32-chars
+      PORT: 3000
+      HOST: 0.0.0.0
+      LOG_DRIVER: pretty
+      LOG_LEVEL: debug
+      STORAGE_DRIVER: local
+      STORAGE_PATH: /app/uploads
+      EMAIL_DRIVER: log
+      ABUSE_CONTACT_EMAIL: abuse@localhost
+      PRIVACY_POLICY_URL: http://localhost:3000/privacy
+      APP_URL: http://localhost:3000
+      APP_COMMUNITY_LABEL: Community
+      SEED_ADMIN_EMAIL: admin@example.com
+      SEED_ADMIN_PASSWORD: dev-password-123
+      SEED_ADMIN_USERNAME: admin
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Web client — React + Vite with HMR
+  # ─────────────────────────────────────────────────────────────────────────
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.dev.Dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./apps/web:/app/apps/web
+      - ./packages:/app/packages
+      - /app/apps/web/node_modules
+      - /app/node_modules
+    environment:
+      VITE_API_URL: http://localhost:3000
+      VITE_WS_URL: ws://localhost:3000
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # PostgreSQL
+  # ─────────────────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: constellia
+      POSTGRES_PASSWORD: constellia
+      POSTGRES_DB: constellia
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U constellia -d constellia"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Redis — pub/sub + job queues + presence
+  # ─────────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads:

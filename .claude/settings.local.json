@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir -p \"e:/Dev/Constellia/apps/server\" \"e:/Dev/Constellia/apps/web\" \"e:/Dev/Constellia/apps/desktop\" \"e:/Dev/Constellia/apps/mobile\" \"e:/Dev/Constellia/apps/coturn\")",
+      "Bash(mkdir -p \"e:/Dev/Constellia/packages/shared\" \"e:/Dev/Constellia/packages/i18n/locales\" \"e:/Dev/Constellia/packages/api-client\" \"e:/Dev/Constellia/packages/ui\" \"e:/Dev/Constellia/packages/ui-native\" \"e:/Dev/Constellia/packages/theme\" \"e:/Dev/Constellia/packages/crypto\" \"e:/Dev/Constellia/packages/accessibility\")",
+      "Bash(mkdir -p \"e:/Dev/Constellia/infra/docker\" \"e:/Dev/Constellia/infra/nginx\" \"e:/Dev/Constellia/infra/systemd\" \"e:/Dev/Constellia/infra/nssm\")",
+      "Bash(mkdir -p \"e:/Dev/Constellia/docs\")"
+    ]
+  }
+}
