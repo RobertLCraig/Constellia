@@ -14,7 +14,7 @@ COPY packages/crypto/package.json ./packages/crypto/
 COPY packages/accessibility/package.json ./packages/accessibility/
 COPY apps/web/package.json ./apps/web/
 
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --no-frozen-lockfile
 
 COPY . .
 

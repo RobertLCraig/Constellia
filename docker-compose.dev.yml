@@ -1,5 +1,3 @@
-version: "3.9"
-
 # Development Docker Compose stack
 # All services with hot reload, dev tools, and seed data.
 # Run: docker compose -f docker-compose.dev.yml up

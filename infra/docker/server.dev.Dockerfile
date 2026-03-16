@@ -13,10 +13,23 @@ COPY packages/crypto/package.json ./packages/crypto/
 COPY packages/accessibility/package.json ./packages/accessibility/
 COPY apps/server/package.json ./apps/server/
 
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --no-frozen-lockfile
 
 COPY . .
 
 WORKDIR /app/apps/server
 
-CMD ["pnpm", "dev"]
+# 1. Generate Prisma client from schema
+# 2. Push schema to DB (dev: no migration files needed)
+# 3. Seed if first run (seed.ts is a no-op if data already exists)
+# 4. Start tsx watcher
+CMD ["sh", "-c", "\
+  echo '→ Generating Prisma client...' && \
+  pnpm prisma generate && \
+  echo '→ Syncing schema to database...' && \
+  pnpm exec prisma db push --accept-data-loss && \
+  echo '→ Seeding database...' && \
+  pnpm prisma:seed || true && \
+  echo '→ Starting dev server...' && \
+  pnpm dev \
+"]
