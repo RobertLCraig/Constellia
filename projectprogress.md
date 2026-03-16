@@ -8,8 +8,8 @@
 ## Current Focus
 
 - **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Task 1.2 — Database Schema
-- **Last Completed:** Task 1.1 — Project Scaffold & Tooling (commit 248c620)
+- **Active Task:** Task 1.3 — Authentication
+- **Last Completed:** Task 1.2 — Database Schema (commit d297730)
 
 ---
 
@@ -21,9 +21,9 @@
   - Commit: `chore: initialise monorepo scaffold and tooling` (248c620)
   - Notes: Turborepo + pnpm workspaces, ESLint (jsx-a11y), Prettier, TypeScript, i18next+ICU, packages/shared, accessibility, crypto (stub), theme (4 themes + font system), api-client, ui, ui-native. Makefile, Docker Compose dev+prod, infra/docker, infra/nginx, infra/systemd, all living docs.
 
-- [~] **Task 1.2** — Database Schema (Core Tables)
-  - Dependencies: Task 1.1
-  - Notes: Prisma schema with all tables: users, user_preferences, sessions, communities, community_members, categories, channels, messages (E2E scaffold), user_keys, key_bundles, data_export_jobs, content_reports. Soft deletes and PII annotations on all tables.
+- [x] **Task 1.2** — Database Schema (Core Tables)
+  - Commit: `feat: add core database schema with E2E scaffold and PII docs` (d297730)
+  - Notes: Prisma schema — all tables with soft deletes, PII annotations, E2E scaffold on messages, user_keys + key_bundles stubs, seed script.
 
 - [ ] **Task 1.3** — Authentication
   - Dependencies: Task 1.2

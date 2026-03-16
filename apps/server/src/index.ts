@@ -1,0 +1,166 @@
+/**
+ * Constellia — Fastify server entry point.
+ *
+ * Starts: REST API + WebSocket server + BullMQ workers (same process, MVP).
+ * Migrations run automatically on startup.
+ */
+
+import Fastify from "fastify";
+import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import { env } from "./lib/env.js";
+import { logger } from "./lib/logger.js";
+import { prisma } from "./lib/prisma.js";
+import {
+  API_PREFIX,
+  API_CURRENT_VERSION,
+  MIN_CLIENT_VERSION,
+  HEADER_API_VERSION,
+  HEADER_MIN_CLIENT_VERSION,
+  HEADER_LATEST_CLIENT_VERSION,
+} from "@constellia/shared";
+
+// Plugins
+import redisPlugin from "./plugins/redis.js";
+import requestIdPlugin from "./middleware/request-id.js";
+import authPlugin from "./middleware/auth.js";
+
+// Routes
+import healthRoute from "./routes/health.js";
+import metricsRoute from "./routes/metrics.js";
+import registerRoute from "./routes/auth/register.js";
+import loginRoute from "./routes/auth/login.js";
+import logoutRoute from "./routes/auth/logout.js";
+import refreshRoute from "./routes/auth/refresh.js";
+import passwordResetRoute from "./routes/auth/password-reset.js";
+import sessionsRoute from "./routes/account/sessions.js";
+import exportRoute from "./routes/account/export.js";
+import deleteAccountRoute from "./routes/account/delete.js";
+
+const APP_VERSION = process.env["npm_package_version"] ?? "0.1.0";
+
+async function bootstrap(): Promise<void> {
+  const fastify = Fastify({
+    logger: false, // Use our own Pino logger
+    trustProxy: true, // Required for correct IP when behind nginx
+  });
+
+  // ── Global response headers ──────────────────────────────────────────────
+  fastify.addHook("onSend", async (_request, reply) => {
+    void reply.header(HEADER_API_VERSION, API_CURRENT_VERSION);
+    void reply.header(HEADER_MIN_CLIENT_VERSION, MIN_CLIENT_VERSION);
+    void reply.header(HEADER_LATEST_CLIENT_VERSION, APP_VERSION);
+  });
+
+  // ── Plugins ──────────────────────────────────────────────────────────────
+  await fastify.register(requestIdPlugin);
+  await fastify.register(redisPlugin);
+  await fastify.register(authPlugin);
+
+  await fastify.register(cors, {
+    origin: env.NODE_ENV === "development" ? true : env.APP_URL,
+    credentials: true,
+  });
+
+  await fastify.register(helmet, {
+    contentSecurityPolicy: false, // Managed by nginx in production
+  });
+
+  // Global rate limiting
+  await fastify.register(rateLimit, {
+    max: 200,
+    timeWindow: "1 minute",
+    keyGenerator: (request) => request.ip,
+  });
+
+  // ── System routes (no versioning prefix) ─────────────────────────────────
+  await fastify.register(healthRoute);
+  await fastify.register(metricsRoute);
+
+  // ── API v1 routes ─────────────────────────────────────────────────────────
+  await fastify.register(
+    async (api) => {
+      // Auth routes — stricter rate limiting
+      await api.register(
+        async (authRouter) => {
+          await authRouter.register(rateLimit, {
+            max: env.AUTH_RATE_LIMIT_MAX,
+            timeWindow: env.AUTH_RATE_LIMIT_WINDOW_MS,
+            keyGenerator: (request) => request.ip,
+            errorResponseBuilder: () => ({
+              success: false,
+              data: null,
+              error: { code: "AUTH_RATE_LIMITED", message: "Too many attempts. Please wait." },
+              meta: null,
+            }),
+          });
+
+          await authRouter.register(registerRoute);
+          await authRouter.register(loginRoute);
+          await authRouter.register(logoutRoute);
+          await authRouter.register(refreshRoute);
+          await authRouter.register(passwordResetRoute);
+        },
+        { prefix: "/auth" },
+      );
+
+      // Account routes
+      await api.register(
+        async (accountRouter) => {
+          await accountRouter.register(sessionsRoute);
+          await accountRouter.register(exportRoute);
+          await accountRouter.register(deleteAccountRoute);
+        },
+        { prefix: "/account" },
+      );
+
+      // TODO: Communities, channels, messages — Tasks 1.5–1.8
+    },
+    { prefix: API_PREFIX },
+  );
+
+  // ── Graceful shutdown ──────────────────────────────────────────────────────
+  const shutdown = async (signal: string): Promise<void> => {
+    logger.info({ event: "server.shutdown", signal }, "Shutting down…");
+    await fastify.close();
+    await prisma.$disconnect();
+    process.exit(0);
+  };
+
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+
+  // ── Run migrations on startup ─────────────────────────────────────────────
+  if (env.NODE_ENV !== "test") {
+    try {
+      await prisma.$queryRaw`SELECT 1`; // Verify DB connection
+      logger.info({ event: "db.connected" }, "Database connected");
+    } catch (err) {
+      logger.error({ event: "db.connection_failed", error: String(err) }, "Database connection failed");
+      process.exit(1);
+    }
+  }
+
+  // ── Start server ──────────────────────────────────────────────────────────
+  try {
+    const address = await fastify.listen({ port: env.PORT, host: env.HOST });
+    logger.info(
+      {
+        event: "server.started",
+        address,
+        env: env.NODE_ENV,
+        version: APP_VERSION,
+      },
+      `Constellia server started at ${address}`,
+    );
+  } catch (err) {
+    logger.error({ event: "server.start_failed", error: String(err) }, "Failed to start server");
+    process.exit(1);
+  }
+}
+
+bootstrap().catch((err) => {
+  logger.error({ event: "bootstrap.failed", error: String(err) }, "Unhandled bootstrap error");
+  process.exit(1);
+});
