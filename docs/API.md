@@ -146,9 +146,42 @@ _Documented in full as Task 1.3 is implemented._
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/api/v1/channels/:id/messages` | Yes | List messages (cursor-paginated) |
-| POST | `/api/v1/channels/:id/messages` | Yes | Send message |
-| POST | `/api/v1/messages/:id/report` | Yes | Report a message |
+| GET | `/api/v1/channels/:channelId/messages?before=<id>&limit=50` | Yes | List messages (cursor-paginated, newest-first then reversed) |
+| POST | `/api/v1/channels/:channelId/messages` | Yes | Send message |
+| DELETE | `/api/v1/channels/:channelId/messages/:messageId` | Yes | Delete message (own or owner) |
+| POST | `/api/v1/channels/:channelId/messages/:messageId/report` | Yes | Report a message |
+
+### WebSocket
+
+Connect to `ws://<host>/ws?token=<access_token>`.
+
+**Client → server events:**
+
+| Event | Payload | Description |
+|---|---|---|
+| `TYPING_START` | `{ channel_id }` | User started typing |
+| `TYPING_STOP` | `{ channel_id }` | User stopped typing |
+| `PRESENCE_UPDATE` | `{ status: "idle" \| "online" }` | Client reports presence |
+| `CHANNEL_JOIN` | `{ channel_id }` | Subscribe to channel events |
+
+**Server → client events:**
+
+| Event | Payload | Description |
+|---|---|---|
+| `MESSAGE_CREATED` | `{ message, community_id }` | New message in a subscribed channel |
+| `MESSAGE_DELETED` | `{ message_id, channel_id, community_id }` | Message deleted |
+| `TYPING_STARTED` | `{ user_id, channel_id }` | Someone started typing |
+| `TYPING_STOPPED` | `{ user_id, channel_id }` | Someone stopped typing |
+| `PRESENCE_CHANGED` | `{ user_id, status }` | Presence state changed |
+
+### MFA
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/api/v1/auth/mfa/totp/setup` | Yes | Begin TOTP setup (returns QR URI) |
+| POST | `/api/v1/auth/mfa/totp/confirm` | Yes | Confirm TOTP code to enable |
+| POST | `/api/v1/auth/mfa/verify` | No | Verify MFA challenge (returns session) |
+| POST | `/api/v1/auth/mfa/disable` | Yes | Disable MFA |
 
 ---
 
@@ -165,9 +198,11 @@ _Documented in full as Task 1.3 is implemented._
 | `NOT_FOUND` | 404 | Resource not found |
 | `FORBIDDEN` | 403 | Insufficient permissions |
 | `INTERNAL_ERROR` | 500 | Unhandled server error |
-
-_Extended as endpoints are added._
+| `EXPORT_ALREADY_PENDING` | 409 | Export already queued |
+| `INVITE_INVALID` | 404 | Invite token not found or expired |
+| `MFA_INVALID_CODE` | 401 | MFA code incorrect |
+| `MFA_CHALLENGE_EXPIRED` | 401 | MFA challenge token expired |
 
 ---
 
-_Last updated: 2026-03-16 (scaffold — no endpoints implemented yet)_
+_Last updated: 2026-03-16_

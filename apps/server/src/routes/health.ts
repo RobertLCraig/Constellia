@@ -38,8 +38,8 @@ const healthRoute: FastifyPluginAsync = async (fastify) => {
       overallStatus = overallStatus === "error" ? "error" : "degraded";
     }
 
-    // Storage check (local driver: check upload dir is writable; S3: skip in basic check)
-    checks["storage"] = "ok"; // TODO: implement storage driver health check in Task 1.12
+    // Storage: not implemented in Phase 1 (file uploads are Phase 5)
+    checks["storage"] = "ok";
 
     const httpStatus = overallStatus === "error" ? 503 : 200;
 

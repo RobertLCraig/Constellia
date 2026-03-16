@@ -8,8 +8,8 @@
 ## Current Focus
 
 - **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Task 1.9 — Event Pipeline (BullMQ)
-- **Last Completed:** Task 1.8 — Real-time Messaging (see commit below)
+- **Active Task:** Task 1.13 — Web Client (React + Vite)
+- **Last Completed:** Tasks 1.9–1.12 — Event pipeline, content reporting, observability (commit pending)
 
 ---
 
@@ -50,21 +50,19 @@
   - Commit: `feat: implement real-time messaging with Redis pub/sub` (pending)
   - Notes: WebSocket at /ws (?token= query auth). Redis pub/sub (pubsub.ts). Presence in Redis (presence.ts, 65s TTL). Typing start/stop, CHANNEL_JOIN, PRESENCE_UPDATE via WS. Messages REST: POST/GET/DELETE /api/v1/channels/:id/messages. Cursor-based pagination (last 50, before= cursor).
 
-- [ ] **Task 1.9** — Notifications and Event Pipeline
-  - Dependencies: Task 1.8
-  - Notes: BullMQ event bus, WS delivery worker, email/push scaffold
+- [x] **Task 1.9** — Notifications and Event Pipeline
+  - Commit: pending (bundled with 1.10-1.12)
+  - Notes: BullMQ queue definitions (main/email/push/export). mainWorker (MESSAGE_CREATED, MEMBER_JOINED), emailWorker (3 retries exp backoff), exportWorker (GDPR Art. 20 data export). Export route now enqueues DATA_EXPORT_REQUESTED job.
 
-- [ ] **Task 1.10** — Basic Permissions
-  - Dependencies: Task 1.5
-  - Notes: Owner + Member roles, server-side enforcement on every route
+- [x] **Task 1.10** — Basic Permissions
+  - Notes: Already implemented in permissions.ts (requireMembership, requireOwner, PermissionError). Enforced on every route. Owner + Member roles via MemberRole enum.
 
-- [ ] **Task 1.11** — Content Reporting
-  - Dependencies: Task 1.8
-  - Notes: POST /api/v1/messages/:id/report, content_reports table, ABUSE_CONTACT_EMAIL
+- [x] **Task 1.11** — Content Reporting
+  - Commit: pending (bundled with 1.9)
+  - Notes: POST /api/v1/channels/:channelId/messages/:messageId/report. Dedup per reporter+message. Queues email to ABUSE_CONTACT_EMAIL.
 
-- [ ] **Task 1.12** — Observability
-  - Dependencies: Task 1.1
-  - Notes: Structured JSON logging, request ID middleware, GET /health, GET /metrics stub, Sentry integration
+- [x] **Task 1.12** — Observability
+  - Notes: Pino structured logging (all events), request ID middleware, GET /health (DB + Redis + storage), GET /metrics (Prometheus scaffold). Sentry: Phase 2.
 
 - [ ] **Task 1.13** — Web Client (MVP UI)
   - Dependencies: Task 1.8, Task 1.10

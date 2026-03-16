@@ -9,8 +9,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../../lib/prisma.js";
 import { created, err } from "../../lib/response.js";
-import { addDays } from "../../lib/date.js";
-import { ExportStatus } from "@constellia/shared";
+import { ExportStatus, JobEvent } from "@constellia/shared";
+import { exportQueue } from "../../queues/index.js";
 
 const exportRoute: FastifyPluginAsync = async (fastify) => {
   fastify.post(
@@ -42,7 +42,18 @@ const exportRoute: FastifyPluginAsync = async (fastify) => {
         },
       });
 
-      // TODO (Task 1.9): emit DATA_EXPORT_REQUESTED to BullMQ job queue
+      // Get user email for the export completion notification
+      const user = await prisma.user.findUnique({
+        where: { id: request.userId },
+        select: { email: true },
+      });
+
+      await exportQueue.add(JobEvent.DATA_EXPORT_REQUESTED, {
+        job_id: job.id,
+        user_id: request.userId,
+        email: user?.email ?? "",
+      });
+
       request.log.info({ event: "account.export.requested", job_id: job.id });
 
       created(reply, {

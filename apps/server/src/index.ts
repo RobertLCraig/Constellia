@@ -42,8 +42,12 @@ import deleteAccountRoute from "./routes/account/delete.js";
 import communityRoutes, { inviteJoinRoute } from "./routes/communities/index.js";
 import channelRoutes from "./routes/channels/index.js";
 import messageRoutes from "./routes/messages/index.js";
+import reportRoutes from "./routes/messages/report.js";
 import { handleWebSocketConnection } from "./ws/handler.js";
 import { redisSub, redisPub } from "./lib/redis.js";
+import { startMainWorker } from "./workers/main.js";
+import { startEmailWorker } from "./workers/email.js";
+import { startExportWorker } from "./workers/export.js";
 
 const APP_VERSION = process.env["npm_package_version"] ?? "0.1.0";
 
@@ -131,8 +135,9 @@ async function bootstrap(): Promise<void> {
       // Channels (Task 1.7)
       await api.register(channelRoutes, { prefix: "/communities" });
 
-      // Messages (Task 1.8)
+      // Messages (Task 1.8) + Content Reporting (Task 1.11)
       await api.register(messageRoutes, { prefix: "/channels" });
+      await api.register(reportRoutes, { prefix: "/channels" });
     },
     { prefix: API_PREFIX },
   );
@@ -164,6 +169,14 @@ async function bootstrap(): Promise<void> {
       logger.error({ event: "db.connection_failed", error: String(err) }, "Database connection failed");
       process.exit(1);
     }
+  }
+
+  // ── Start BullMQ workers ──────────────────────────────────────────────────
+  if (env.NODE_ENV !== "test") {
+    startMainWorker();
+    startEmailWorker();
+    startExportWorker();
+    logger.info({ event: "workers.started" }, "BullMQ workers started");
   }
 
   // ── Start server ──────────────────────────────────────────────────────────
