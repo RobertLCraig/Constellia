@@ -7,7 +7,7 @@ export const API_PREFIX = `/api/v${API_VERSION}`;
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_MESSAGE_LENGTH = 4000;
-export const MAX_GUILD_NAME_LENGTH = 100;
+export const MAX_COMMUNITY_NAME_LENGTH = 100;
 export const MAX_CHANNEL_NAME_LENGTH = 100;
 export const MAX_USERNAME_LENGTH = 32;
 export const MAX_DISPLAY_NAME_LENGTH = 64;

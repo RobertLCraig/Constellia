@@ -9,6 +9,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
+import fastifyWebSocket from "@fastify/websocket";
 import { env } from "./lib/env.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
@@ -40,6 +41,9 @@ import exportRoute from "./routes/account/export.js";
 import deleteAccountRoute from "./routes/account/delete.js";
 import communityRoutes, { inviteJoinRoute } from "./routes/communities/index.js";
 import channelRoutes from "./routes/channels/index.js";
+import messageRoutes from "./routes/messages/index.js";
+import { handleWebSocketConnection } from "./ws/handler.js";
+import { redisSub, redisPub } from "./lib/redis.js";
 
 const APP_VERSION = process.env["npm_package_version"] ?? "0.1.0";
 
@@ -60,6 +64,7 @@ async function bootstrap(): Promise<void> {
   await fastify.register(requestIdPlugin);
   await fastify.register(redisPlugin);
   await fastify.register(authPlugin);
+  await fastify.register(fastifyWebSocket);
 
   await fastify.register(cors, {
     origin: env.NODE_ENV === "development" ? true : env.APP_URL,
@@ -126,16 +131,24 @@ async function bootstrap(): Promise<void> {
       // Channels (Task 1.7)
       await api.register(channelRoutes, { prefix: "/communities" });
 
-      // TODO: Messages + WebSocket — Task 1.8
+      // Messages (Task 1.8)
+      await api.register(messageRoutes, { prefix: "/channels" });
     },
     { prefix: API_PREFIX },
   );
+
+  // ── WebSocket endpoint ──────────────────────────────────────────────────
+  fastify.get("/ws", { websocket: true }, (socket, request) => {
+    void handleWebSocketConnection(socket, request);
+  });
 
   // ── Graceful shutdown ──────────────────────────────────────────────────────
   const shutdown = async (signal: string): Promise<void> => {
     logger.info({ event: "server.shutdown", signal }, "Shutting down…");
     await fastify.close();
     await prisma.$disconnect();
+    redisSub.disconnect();
+    redisPub.disconnect();
     process.exit(0);
   };
 

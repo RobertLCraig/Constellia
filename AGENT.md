@@ -73,6 +73,12 @@ and variable names use `community`. Only the displayed label is operator-configu
 - All tables: `created_at`, `updated_at`, `deleted_at` (soft delete)
 - E2E-compatible schema on `messages` from day one
 
+**Why PostgreSQL over MySQL:**
+1. **Rich JSON Support:** Superior `JSONB` indexing and manipulation, critical for E2E metadata and flexible user preferences.
+2. **Full-Text Search:** Robust built-in search capabilities (GIN indexes, websearch_to_tsquery) without requiring a separate ElasticSearch/Meilisearch instance for MVP.
+3. **Data Integrity:** Strict transactional integrity and advanced constraints ensure consistency in complex real-time scenarios.
+4. **Reliability:** Gold standard for ACID compliance and ACID-guaranteed reliability in community-driven data.
+
 ### Monorepo: Turborepo
 
 - Task orchestration: `build`, `dev`, `test`, `lint` pipelines
@@ -138,6 +144,30 @@ and variable names use `community`. Only the displayed label is operator-configu
 ### Multi-process Scaling
 - Redis pub/sub mandatory from Phase 1 so horizontal scaling requires no refactor
 - API server and WS server run as one process in MVP; separable via env config
+
+---
+
+## Multi-Agent Collaboration Protocol
+
+To prevent work duplication and state corruption when multiple agents (AI or human) work on the project simultaneously:
+
+1. **Check `projectprogress.md` First:** Before starting any work, check the "Current Focus" and the task list.
+2. **Claim Your Task:** 
+   - Change the status from `[ ]` to `[~]`.
+   - Append `(Claimed by: AgentName at YYYY-MM-DD HH:MM)` to the task description.
+   - Update the "Active Task" in the "Current Focus" section.
+3. **Commit often:** Small, atomic commits with clear messages allow other agents to track progress via git history.
+4. **Release on completion:** Upon finishing, change status to `[x]` and include the commit hash. Update "Last Completed" in the header.
+5. **Conflict Resolution:** If you find a task is already `[~]`, do NOT work on it. Choose another task or ask the USER for clarification.
+
+---
+
+## Testing Standards
+
+- **Backend:** `vitest` for unit and integration tests. Every new service or route must have a corresponding `.test.ts` file.
+- **Frontend:** `vitest` + React Testing Library for component testing.
+- **E2E:** Playwright (scaffolded later) for critical user flows.
+- **Type Safety:** All shared constants and events must be tested for schema validity in `packages/shared`.
 
 ---
 

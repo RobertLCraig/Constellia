@@ -8,8 +8,8 @@
 ## Current Focus
 
 - **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Task 1.3 (MFA) + Task 1.4 — in progress
-- **Last Completed:** Task 1.3 base auth (commit 9cc2cec)
+- **Active Task:** Task 1.9 — Event Pipeline (BullMQ)
+- **Last Completed:** Task 1.8 — Real-time Messaging (see commit below)
 
 ---
 
@@ -25,29 +25,30 @@
   - Commit: `feat: add core database schema with E2E scaffold and PII docs` (d297730)
   - Notes: Prisma schema — all tables with soft deletes, PII annotations, E2E scaffold on messages, user_keys + key_bundles stubs, seed script.
 
-- [ ] **Task 1.3** — Authentication & MFA
-  - Dependencies: Task 1.2
-  - Notes: Registration + consent, login, sessions, Argon2id, rate limiting, profile, email verification scaffold, export endpoint, account deletion. **MFA support:** TOTP (Google Authenticator), SMS, and Email auth codes.
+- [x] **Task 1.3** — Authentication & MFA
+  - Commit: `feat: implement authentication, sessions, and account lifecycle` (9cc2cec)
+  - Commit: `feat: add MFA (TOTP + email codes) and email service` (bc8371a)
+  - Notes: Registration + consent, login, sessions, Argon2id, rate limiting, export, account deletion, TOTP+email MFA, backup codes, TOTP secret AES-256-GCM encrypted, challenge-token pattern.
 
-- [ ] **Task 1.4** — Email Service
-  - Dependencies: Task 1.3
-  - Notes: log + smtp drivers, welcome/password-reset/invite templates, password reset flow
+- [x] **Task 1.4** — Email Service
+  - Commit: `feat: add MFA (TOTP + email codes) and email service` (bc8371a)
+  - Notes: log + smtp drivers, welcome/password-reset/invite templates, password reset flow.
 
-- [ ] **Task 1.5** — Community Management
-  - Dependencies: Task 1.3
-  - Notes: Create community, list communities, settings. APP_COMMUNITY_LABEL-aware.
+- [x] **Task 1.5** — Community Management
+  - Commit: `feat: add community management, invite links, and channel management` (cea9850)
+  - Notes: Create community, list, get, update. APP_COMMUNITY_LABEL-aware.
 
-- [ ] **Task 1.6** — Invite Links
-  - Dependencies: Task 1.5
-  - Notes: Generate invite token, join via invite
+- [x] **Task 1.6** — Invite Links
+  - Commit: `feat: add community management, invite links, and channel management` (cea9850)
+  - Notes: Generate invite token (randomBytes base64url), join via invite (idempotent, already_member flag).
 
-- [ ] **Task 1.7** — Channels (Text Only)
-  - Dependencies: Task 1.5
-  - Notes: Create/list/delete text channels, categories nullable, sort_order
+- [x] **Task 1.7** — Channels (Text Only)
+  - Commit: `feat: add community management, invite links, and channel management` (cea9850)
+  - Notes: POST/GET/PATCH/DELETE /:communityId/channels/:channelId. Auto sort_order, name lowercased.
 
-- [ ] **Task 1.8** — Real-time Messaging
-  - Dependencies: Task 1.7
-  - Notes: WebSocket + Redis pub/sub, message history (cursor pagination), presence, typing indicators
+- [x] **Task 1.8** — Real-time Messaging
+  - Commit: `feat: implement real-time messaging with Redis pub/sub` (pending)
+  - Notes: WebSocket at /ws (?token= query auth). Redis pub/sub (pubsub.ts). Presence in Redis (presence.ts, 65s TTL). Typing start/stop, CHANNEL_JOIN, PRESENCE_UPDATE via WS. Messages REST: POST/GET/DELETE /api/v1/channels/:id/messages. Cursor-based pagination (last 50, before= cursor).
 
 - [ ] **Task 1.9** — Notifications and Event Pipeline
   - Dependencies: Task 1.8

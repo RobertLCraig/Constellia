@@ -33,6 +33,13 @@ model User {
   consent_given_at DateTime? // Timestamp of explicit privacy policy consent
   locale           String    @default("en-GB") // PII: GDPR Article 4(1) if linkable
   timezone         String    @default("UTC")
+  
+  // MFA
+  mfa_enabled          Boolean   @default(false)
+  mfa_secret           String?   // TOTP secret (encrypted)
+  phone_number         String?   // PII: GDPR Article 4(1) - for SMS MFA
+  mfa_backup_codes     Json?     // Encrypted backup codes
+  mfa_preferred_method String    @default("none") // none | totp | sms | email
 
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt
