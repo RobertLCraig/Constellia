@@ -8,8 +8,8 @@
 ## Current Focus
 
 - **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Task 1.1 — Project Scaffold & Tooling
-- **Last Completed:** Step 3 — Directory structure, living docs, git init
+- **Active Task:** Task 1.2 — Database Schema
+- **Last Completed:** Task 1.1 — Project Scaffold & Tooling (commit 248c620)
 
 ---
 
@@ -17,14 +17,13 @@
 
 ### Phase 1A — Core Foundation
 
-- [~] **Task 1.1** — Project Scaffold & Tooling
-  - Dependencies: none
-  - Notes: Turborepo + pnpm workspaces, ESLint, Prettier, TypeScript, i18next, packages/accessibility, packages/crypto, packages/theme, Makefile, Docker Compose dev stack, all living documents
-  - Commit: `chore: initialise monorepo scaffold and tooling`
+- [x] **Task 1.1** — Project Scaffold & Tooling
+  - Commit: `chore: initialise monorepo scaffold and tooling` (248c620)
+  - Notes: Turborepo + pnpm workspaces, ESLint (jsx-a11y), Prettier, TypeScript, i18next+ICU, packages/shared, accessibility, crypto (stub), theme (4 themes + font system), api-client, ui, ui-native. Makefile, Docker Compose dev+prod, infra/docker, infra/nginx, infra/systemd, all living docs.
 
-- [ ] **Task 1.2** — Database Schema (Core Tables)
+- [~] **Task 1.2** — Database Schema (Core Tables)
   - Dependencies: Task 1.1
-  - Notes: users, user_keys, key_bundles, sessions, communities, community_members, channels, categories, messages, data_export_jobs, content_reports, user_preferences. Prisma migrations.
+  - Notes: Prisma schema with all tables: users, user_preferences, sessions, communities, community_members, categories, channels, messages (E2E scaffold), user_keys, key_bundles, data_export_jobs, content_reports. Soft deletes and PII annotations on all tables.
 
 - [ ] **Task 1.3** — Authentication
   - Dependencies: Task 1.2

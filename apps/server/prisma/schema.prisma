@@ -1,0 +1,297 @@
+// Constellia — Prisma Database Schema
+//
+// Rules (non-negotiable):
+// - Every table has: created_at, updated_at, deleted_at (soft delete)
+// - PII fields annotated: // PII: GDPR Article 4(1)
+// - E2E encryption columns on messages from day one (Phase 6 forward-compat)
+// - user_keys and key_bundles tables scaffolded for Signal Protocol (Phase 6)
+// - Internal entity name: "community" (operator display label configurable)
+//
+// Run migrations: pnpm --filter @constellia/server prisma:migrate:dev
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// USERS
+// =============================================================================
+
+model User {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique // PII: GDPR Article 4(1)
+  username         String    @unique // PII: GDPR Article 4(1)
+  display_name     String    // PII: GDPR Article 4(1)
+  avatar_url       String?   // PII: GDPR Article 4(1)
+  password_hash    String
+  email_verified   Boolean   @default(false)
+  consent_given_at DateTime? // Timestamp of explicit privacy policy consent
+  locale           String    @default("en-GB") // PII: GDPR Article 4(1) if linkable
+  timezone         String    @default("UTC")
+
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime? // Soft delete — anonymisation pipeline runs on erasure request
+
+  // Relations
+  sessions        Session[]
+  communities     CommunityMember[]
+  owned_communities Community[] @relation("CommunityOwner")
+  messages        Message[]
+  data_exports    DataExportJob[]
+  content_reports ContentReport[]
+  preferences     UserPreferences?
+  user_keys       UserKey[]
+  key_bundles     KeyBundle[]
+
+  @@map("users")
+}
+
+// =============================================================================
+// USER PREFERENCES
+// =============================================================================
+
+model UserPreferences {
+  id                    String  @id @default(uuid()) @db.Uuid
+  user_id               String  @unique @db.Uuid
+  theme                 String  @default("dark") // dark | light | high-contrast-dark | high-contrast-light
+  font_family           String  @default("system") // system | inter | opendyslexic | atkinson | monospace
+  font_size             String  @default("medium") // small | medium | large | extra-large
+  reduced_motion        Boolean @default(false)
+  notifications_enabled Boolean @default(true)
+
+  updated_at DateTime @updatedAt
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("user_preferences")
+}
+
+// =============================================================================
+// SESSIONS
+// =============================================================================
+
+model Session {
+  id           String   @id @default(uuid()) @db.Uuid
+  user_id      String   @db.Uuid
+  token_hash   String   @unique // Opaque refresh token stored as hash
+  ip_address_hash String? // PII: GDPR Article 4(1) — stored as SHA-256 hash, NEVER plaintext
+  user_agent   String?  // PII: GDPR Article 4(1)
+
+  created_at   DateTime @default(now())
+  last_used_at DateTime @default(now())
+  expires_at   DateTime
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("sessions")
+}
+
+// =============================================================================
+// COMMUNITIES
+// Internal entity name: community. Display label: operator-configured via APP_COMMUNITY_LABEL
+// =============================================================================
+
+model Community {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  owner_id    String  @db.Uuid
+  invite_code String? @unique
+
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  // Relations
+  owner    User              @relation("CommunityOwner", fields: [owner_id], references: [id])
+  members  CommunityMember[]
+  channels Channel[]
+  categories Category[]
+
+  @@map("communities")
+}
+
+model CommunityMember {
+  id           String   @id @default(uuid()) @db.Uuid
+  community_id String   @db.Uuid
+  user_id      String   @db.Uuid
+  role         String   @default("member") // owner | member
+
+  joined_at  DateTime  @default(now())
+  deleted_at DateTime?
+
+  community Community @relation(fields: [community_id], references: [id])
+  user      User      @relation(fields: [user_id], references: [id])
+
+  @@unique([community_id, user_id])
+  @@map("community_members")
+}
+
+// =============================================================================
+// CATEGORIES
+// =============================================================================
+
+model Category {
+  id           String @id @default(uuid()) @db.Uuid
+  community_id String @db.Uuid
+  name         String
+  sort_order   Int    @default(0)
+
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  community Community @relation(fields: [community_id], references: [id])
+  channels  Channel[]
+
+  @@map("categories")
+}
+
+// =============================================================================
+// CHANNELS
+// =============================================================================
+
+model Channel {
+  id           String  @id @default(uuid()) @db.Uuid
+  community_id String  @db.Uuid
+  category_id  String? @db.Uuid
+  name         String
+  type         String  @default("text") // text | forum | voice (voice: Phase 5)
+  sort_order   Int     @default(0)
+
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  community Community  @relation(fields: [community_id], references: [id])
+  category  Category?  @relation(fields: [category_id], references: [id])
+  messages  Message[]
+
+  @@map("channels")
+}
+
+// =============================================================================
+// MESSAGES
+//
+// E2E Encryption forward-compatibility (Phase 6):
+//   - content: plaintext in Phase 1, ciphertext in Phase 6
+//   - content_encrypted: false in Phase 1, true in Phase 6
+//   - encryption_version: null in Phase 1, "signal-v1" in Phase 6
+// The schema change in Phase 6 is ADDITIVE — no destructive migration required.
+// =============================================================================
+
+model Message {
+  id                 String  @id @default(uuid()) @db.Uuid
+  channel_id         String  @db.Uuid
+  author_id          String? @db.Uuid // PII: GDPR Article 4(1) — linkable to identity. Nulled on erasure.
+  thread_id          String? @db.Uuid
+
+  // Content — plaintext Phase 1, ciphertext Phase 6
+  content            String  // PII: GDPR Article 4(1) — may contain user-authored PII
+  content_encrypted  Boolean @default(false) // Phase 6: true for E2E encrypted messages
+  encryption_version String? // Phase 6: e.g. "signal-v1"
+
+  edited_at  DateTime?
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  channel Channel    @relation(fields: [channel_id], references: [id])
+  author  User?      @relation(fields: [author_id], references: [id])
+  reports ContentReport[]
+  thread  Message?   @relation("ThreadMessages", fields: [thread_id], references: [id])
+  replies Message[]  @relation("ThreadMessages")
+
+  @@map("messages")
+}
+
+// =============================================================================
+// USER KEYS — E2E Encryption scaffold (Phase 6 implementation)
+//
+// Stores public keys for Signal Protocol X3DH key agreement.
+// The server NEVER stores private keys.
+// =============================================================================
+
+model UserKey {
+  id          String    @id @default(uuid()) @db.Uuid
+  user_id     String    @db.Uuid
+  device_id   String    // PII: GDPR Article 4(1) — device identifier
+  key_type    String    // identity | signed_prekey | one_time_prekey
+  public_key  String    // Base64-encoded public key
+  key_id      Int?      // For signed_prekey and one_time_prekey rotation
+
+  created_at  DateTime  @default(now())
+  revoked_at  DateTime?
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("user_keys")
+}
+
+// =============================================================================
+// KEY BUNDLES — E2E Encryption scaffold (Phase 6 implementation)
+//
+// Stores Signal Protocol key bundles for initiating X3DH sessions.
+// Consumed by recipients when establishing an encrypted session.
+// =============================================================================
+
+model KeyBundle {
+  id        String    @id @default(uuid()) @db.Uuid
+  user_id   String    @db.Uuid
+  device_id String    // PII: GDPR Article 4(1)
+  bundle    Json      // Signal Protocol key bundle JSON (public keys only)
+
+  created_at DateTime  @default(now())
+  consumed_at DateTime? // One-time prekey bundles are consumed on use
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("key_bundles")
+}
+
+// =============================================================================
+// DATA EXPORT JOBS — GDPR Article 20 (Right to Data Portability)
+// =============================================================================
+
+model DataExportJob {
+  id              String    @id @default(uuid()) @db.Uuid
+  user_id         String    @db.Uuid
+  status          String    @default("pending") // pending | processing | complete | failed | expired
+  requested_at    DateTime  @default(now())
+  completed_at    DateTime?
+  download_token  String?   @unique @default(uuid()) @db.Uuid
+  expires_at      DateTime? // Download link expires 7 days after completion
+  file_path       String?   // Path on storage abstraction layer (never a public URL)
+  file_size_bytes BigInt?
+
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("data_export_jobs")
+}
+
+// =============================================================================
+// CONTENT REPORTS
+// =============================================================================
+
+model ContentReport {
+  id          String  @id @default(uuid()) @db.Uuid
+  reporter_id String? @db.Uuid // PII: GDPR Article 4(1) — nulled on account erasure
+  message_id  String  @db.Uuid
+  reason      String
+
+  created_at DateTime  @default(now())
+
+  reporter User?    @relation(fields: [reporter_id], references: [id])
+  message  Message  @relation(fields: [message_id], references: [id])
+
+  @@map("content_reports")
+}
