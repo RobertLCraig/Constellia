@@ -30,10 +30,11 @@ services:
       STORAGE_DRIVER: local
       STORAGE_PATH: /app/uploads
       EMAIL_DRIVER: log
-      ABUSE_CONTACT_EMAIL: abuse@localhost
+      ABUSE_CONTACT_EMAIL: abuse@example.com
       PRIVACY_POLICY_URL: http://localhost:3000/privacy
       APP_URL: http://localhost:3000
       APP_COMMUNITY_LABEL: Community
+      SERVE_STATIC: "false"
       SEED_ADMIN_EMAIL: admin@example.com
       SEED_ADMIN_PASSWORD: dev-password-123
       SEED_ADMIN_USERNAME: admin

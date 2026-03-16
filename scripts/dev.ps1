@@ -57,7 +57,7 @@ Push-Location $Root
 
 # --- Check Docker is running -------------------------------------------------
 Write-Step "Checking Docker..."
-$dockerCheck = docker info 2>&1
+docker info 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) {
     Write-Warn "Docker Desktop is not running. Waiting up to 60 seconds..."
     $waited = 0
@@ -65,7 +65,7 @@ if ($LASTEXITCODE -ne 0) {
     while ($waited -lt 60) {
         Start-Sleep -Seconds 5
         $waited += 5
-        $dockerCheck = docker info 2>&1
+        docker info 2>&1 | Out-Null
         if ($LASTEXITCODE -eq 0) { $dockerReady = $true; break }
         Write-Host "  ... ${waited}s" -ForegroundColor DarkGray
     }
@@ -171,13 +171,14 @@ if ($ready) {
     Write-Sep
     Write-Row "Constellia is running!"
     Write-Sep
-    Write-Row "Web client  -->  http://localhost:5173"
-    Write-Row "API server  -->  http://localhost:3000"
-    Write-Row "Health      -->  http://localhost:3000/health"
+    Write-Row "Open in browser  -->  http://localhost:5173  (web client + HMR)"
+    Write-Row "API server       -->  http://localhost:3000  (REST / WS only)"
+    Write-Row "Health check     -->  http://localhost:3000/health"
+    Write-Row "DB (direct)      -->  localhost:5432  (user: constellia)"
     if ($firstRun) {
         Write-Sep
-        Write-Row "Default login:  admin@enhanceify.co.uk"
-        Write-Row "Password:       dev-password-change-in-production"
+        Write-Row "Default login:  admin@example.com"
+        Write-Row "Password:       dev-password-123"
     }
     Write-Sep
 } else {
