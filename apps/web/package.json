@@ -18,6 +18,8 @@
     "@constellia/ui": "workspace:*",
     "@constellia/theme": "workspace:*",
     "@constellia/accessibility": "workspace:*",
+    "@noble/curves": "^1.7.0",
+    "@noble/hashes": "^1.7.0",
     "i18next": "^24.2.0",
     "i18next-icu": "^2.3.0",
     "react": "^19.0.0",
