@@ -38,6 +38,8 @@ import mfaRoutes from "./routes/auth/mfa.js";
 import sessionsRoute from "./routes/account/sessions.js";
 import exportRoute from "./routes/account/export.js";
 import deleteAccountRoute from "./routes/account/delete.js";
+import communityRoutes, { inviteJoinRoute } from "./routes/communities/index.js";
+import channelRoutes from "./routes/channels/index.js";
 
 const APP_VERSION = process.env["npm_package_version"] ?? "0.1.0";
 
@@ -117,7 +119,14 @@ async function bootstrap(): Promise<void> {
         { prefix: "/account" },
       );
 
-      // TODO: Communities, channels, messages — Tasks 1.5–1.8
+      // Communities (Tasks 1.5 + 1.6)
+      await api.register(communityRoutes, { prefix: "/communities" });
+      await api.register(inviteJoinRoute);
+
+      // Channels (Task 1.7)
+      await api.register(channelRoutes, { prefix: "/communities" });
+
+      // TODO: Messages + WebSocket — Task 1.8
     },
     { prefix: API_PREFIX },
   );
