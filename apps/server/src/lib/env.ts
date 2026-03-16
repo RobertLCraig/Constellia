@@ -87,6 +87,9 @@ const envSchema = z.object({
   SEED_ADMIN_EMAIL: z.string().optional(),
   SEED_ADMIN_PASSWORD: z.string().optional(),
   SEED_ADMIN_USERNAME: z.string().optional(),
+
+  // Phase 7 — admin API access
+  ADMIN_SECRET: z.string().optional(), // Protect /admin/* routes
 });
 
 type Env = z.infer<typeof envSchema>;

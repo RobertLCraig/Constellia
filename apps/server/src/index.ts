@@ -55,6 +55,13 @@ import forumRoutes from "./routes/forum/index.js";
 import attachmentRoutes from "./routes/attachments/index.js";
 import voiceRoutes from "./routes/voice/index.js";
 import unfurlRoutes from "./routes/unfurl/index.js";
+import keyRoutes from "./routes/keys/index.js";
+import dmRoutes from "./routes/dm/index.js";
+import userRoutes from "./routes/users/index.js";
+import roleRoutes from "./routes/roles/index.js";
+import auditRoutes from "./routes/audit/index.js";
+import dashboardRoutes from "./routes/moderation/dashboard.js";
+import adminRoutes from "./routes/moderation/admin.js";
 import { handleWebSocketConnection } from "./ws/handler.js";
 import { redisSub, redisPub } from "./lib/redis.js";
 import { startMainWorker } from "./workers/main.js";
@@ -173,6 +180,27 @@ async function bootstrap(): Promise<void> {
 
       // Link unfurling (Phase 5)
       await api.register(unfurlRoutes, { prefix: "/unfurl" });
+
+      // E2E Encryption — Key distribution (Phase 6)
+      await api.register(keyRoutes, { prefix: "/keys" });
+
+      // E2E Encryption — Direct messages (Phase 6)
+      await api.register(dmRoutes, { prefix: "/conversations" });
+
+      // User search (Phase 6 — DM discovery)
+      await api.register(userRoutes, { prefix: "/users" });
+
+      // Custom roles (Phase 7)
+      await api.register(roleRoutes, { prefix: "/communities" });
+
+      // Audit log (Phase 7)
+      await api.register(auditRoutes, { prefix: "/communities" });
+
+      // Moderation dashboard (Phase 7)
+      await api.register(dashboardRoutes, { prefix: "/communities" });
+
+      // CSAM admin (Phase 7)
+      await api.register(adminRoutes, { prefix: "/admin" });
     },
     { prefix: API_PREFIX },
   );

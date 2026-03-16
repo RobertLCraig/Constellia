@@ -13,7 +13,8 @@ import { prisma } from "../../lib/prisma.js";
 import { requireOwner, PermissionError } from "../../lib/permissions.js";
 import { ok, err, forbidden, notFound } from "../../lib/response.js";
 import { publish, communityChannel } from "../../ws/pubsub.js";
-import { ServerEvent } from "@constellia/shared";
+import { ServerEvent, AuditAction } from "@constellia/shared";
+import { writeAuditLog } from "../../lib/audit.js";
 
 const banSchema = z.object({
   reason: z.string().max(500).optional(),
@@ -68,12 +69,8 @@ const moderationRoutes: FastifyPluginAsync = async (fastify) => {
       data: { deleted_at: new Date() },
     });
 
-    await logModerationAction({
-      community_id: id,
-      actor_id: request.userId,
-      target_id: targetId,
-      action: "kick",
-    });
+    await logModerationAction({ community_id: id, actor_id: request.userId, target_id: targetId, action: "kick" });
+    void writeAuditLog({ communityId: id, actorId: request.userId, action: AuditAction.KICK_MEMBER, targetType: "member", targetId });
 
     await publish(communityChannel(id), ServerEvent.MEMBER_LEFT, {
       user_id: targetId,
@@ -124,13 +121,8 @@ const moderationRoutes: FastifyPluginAsync = async (fastify) => {
       },
     });
 
-    await logModerationAction({
-      community_id: id,
-      actor_id: request.userId,
-      target_id: targetId,
-      action: "ban",
-      reason: parse.data.reason,
-    });
+    await logModerationAction({ community_id: id, actor_id: request.userId, target_id: targetId, action: "ban", reason: parse.data.reason });
+    void writeAuditLog({ communityId: id, actorId: request.userId, action: AuditAction.BAN_MEMBER, targetType: "member", targetId, reason: parse.data.reason });
 
     await publish(communityChannel(id), ServerEvent.MEMBER_LEFT, {
       user_id: targetId,
@@ -156,15 +148,11 @@ const moderationRoutes: FastifyPluginAsync = async (fastify) => {
 
     await prisma.communityMember.update({
       where: { id: member.id },
-      data: { banned: false, banned_at: null, banned_by: null, ban_reason: null, deleted_at: new Date() },
+      data: { banned: false, banned_at: null, banned_by: null, ban_reason: null, deleted_at: null },
     });
 
-    await logModerationAction({
-      community_id: id,
-      actor_id: request.userId,
-      target_id: targetId,
-      action: "unban",
-    });
+    await logModerationAction({ community_id: id, actor_id: request.userId, target_id: targetId, action: "unban" });
+    void writeAuditLog({ communityId: id, actorId: request.userId, action: AuditAction.UNBAN_MEMBER, targetType: "member", targetId });
 
     request.log.info({ event: "member.unbanned", community_id: id, target_id: targetId });
     ok(reply, { message: "Member unbanned." });

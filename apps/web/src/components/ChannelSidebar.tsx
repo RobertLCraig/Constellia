@@ -5,6 +5,7 @@ import { LanguageSelector } from "./LanguageSelector";
 import { CommunitySettingsModal } from "./CommunitySettingsModal";
 import { CreateChannelModal } from "./CreateChannelModal";
 import { ChannelPermissionsModal } from "./ChannelPermissionsModal";
+import { ModerationModal } from "./ModerationModal";
 
 interface Channel {
   id: string;
@@ -30,6 +31,7 @@ export function ChannelSidebar() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [community, setCommunity] = useState<Community | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showModeration, setShowModeration] = useState(false);
   const [showCreateChannel, setShowCreateChannel] = useState(false);
   const [permissionsChannelId, setPermissionsChannelId] = useState<string | null>(null);
 
@@ -110,15 +112,26 @@ export function ChannelSidebar() {
         >
           <span>{community?.name ?? ""}</span>
           {isOwner && (
-            <button
-              className="btn btn-ghost"
-              aria-label="Community settings"
-              title="Community settings"
-              style={{ padding: "0.25rem", fontSize: "0.875rem" }}
-              onClick={() => setShowSettings(true)}
-            >
-              ⚙️
-            </button>
+            <div style={{ display: "flex", gap: "0.125rem" }}>
+              <button
+                className="btn btn-ghost"
+                aria-label="Moderation dashboard"
+                title="Moderation"
+                style={{ padding: "0.25rem", fontSize: "0.875rem" }}
+                onClick={() => setShowModeration(true)}
+              >
+                🛡️
+              </button>
+              <button
+                className="btn btn-ghost"
+                aria-label="Community settings"
+                title="Community settings"
+                style={{ padding: "0.25rem", fontSize: "0.875rem" }}
+                onClick={() => setShowSettings(true)}
+              >
+                ⚙️
+              </button>
+            </div>
           )}
         </div>
 
@@ -224,6 +237,15 @@ export function ChannelSidebar() {
           channelId={permissionsChannelId}
           channelName={channels.find((c) => c.id === permissionsChannelId)?.name ?? ""}
           onClose={() => setPermissionsChannelId(null)}
+        />
+      )}
+
+      {activeCommunityId && (
+        <ModerationModal
+          open={showModeration}
+          onClose={() => setShowModeration(false)}
+          communityId={activeCommunityId}
+          communityName={community?.name ?? ""}
         />
       )}
     </>

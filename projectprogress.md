@@ -150,17 +150,26 @@
 
 ## Phase 6 — End-to-End Encryption
 
-- [ ] Signal Protocol (Double Ratchet + X3DH) for DMs
-- [ ] packages/crypto fully implemented
-- [ ] Key exchange, rotation, multi-device
-- [ ] Key backup
+- [x] Signal Protocol (Double Ratchet + X3DH) for DMs
+  - Notes: packages/crypto — X25519/Ed25519 via @noble/curves, HKDF via @noble/hashes. primitives.ts (AES-256-GCM via SubtleCrypto), x3dh.ts (full X3DH sender+receiver with SPK signature verification), double-ratchet.ts (full DR: DH ratchet step, symmetric chain, skipped key storage MAX_SKIP=1000, state serialization), session.ts (combines X3DH+DR).
+- [x] packages/crypto fully implemented
+  - Notes: @constellia/crypto re-exports all. generateDhKeyPair, generateSigningKeyPair, sign, verify, hkdfDerive, hmacSha256, aesGcmEncrypt/Decrypt, toBase64/fromBase64.
+- [x] Key exchange, rotation, multi-device
+  - Notes: UserKey (identity/signing/SPK per device, unique), OneTimePreKey (separate table, consumed_at tracking). PUT /keys/bundle, GET /keys/:userId (consumes OTPK atomically), PUT /keys/signed-prekey, POST /keys/one-time-prekeys, GET /keys/count. Key init + OTPK replenishment in CommunitySidebar on login.
+- [x] Web Client — DM UI
+  - Notes: keyStore.ts (IndexedDB for keys+sessions), e2e.ts (generateAndUploadKeyBundle, replenishOneTimePrekeys, encryptDm, decryptDm using lower-level x3dh+ratchet functions). useDms.ts hook (conversations, messages, sendDm, startConversation, WS DIRECT_MESSAGE_CREATED). DmList.tsx (conversation list + user search modal). DmThread.tsx (message bubbles, date separators, encrypted send). DM view toggled via CommunitySidebar 💬 icon; AppContext dmView state.
+- [ ] Key backup (encrypted export/import)
 
 ## Phase 7 — Advanced Moderation & Compliance
 
-- [ ] Full custom role system
-- [ ] Moderation dashboard
-- [ ] Audit log
-- [ ] CSAM detection API integration
+- [x] Full custom role system
+  - Notes: `CommunityRole` + `RoleMembership` Prisma models. CRUD at `/communities/:id/roles`. Role assignment/removal at `/communities/:id/members/:userId/roles/:roleId`. `RolesTab` in `ModerationModal` for owner UI. All writes emit audit log entries.
+- [x] Moderation dashboard
+  - Notes: `ModerationModal.tsx` tabbed UI (Reports / Members / Roles / Audit Log). Reports tab: list + dismiss/delete_message/escalate actions. Members tab: search + custom role assignment with click-to-remove chips. Triggered via 🛡️ button in ChannelSidebar header (owner only).
+- [x] Audit log
+  - Notes: `AuditLog` Prisma model. `writeAuditLog()` helper called throughout (kick/ban/unban/role ops/message delete). GET `/communities/:id/audit-log` with cursor pagination. `AuditLogTab` in `ModerationModal` with "load more".
+- [x] CSAM detection API integration
+  - Notes: `scanAttachment()` called async (non-blocking) after upload. Submits image to `CSAM_API_ENDPOINT` (PhotoDNA-compatible). On match: deletes from storage, soft-deletes attachment, creates `CsamReport`. Admin review at `/api/v1/admin/csam-reports` (guarded by `x-admin-secret` header). No-op if env vars not set.
 
 ## Phase 8 — Optional P2P Architecture
 

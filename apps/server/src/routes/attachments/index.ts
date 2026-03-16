@@ -18,6 +18,7 @@ import { ok, created, err, forbidden, notFound } from "../../lib/response.js";
 import { getStorage } from "../../lib/storage.js";
 import { env } from "../../lib/env.js";
 import { ChannelPermission } from "@constellia/shared";
+import { scanAttachment } from "../../lib/csam.js";
 
 const ALLOWED_MIMES = new Set([
   "image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml",
@@ -108,6 +109,16 @@ const attachmentRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       const url = await storage.getUrl(key, attachment.id);
+
+      // CSAM scan (async, non-blocking — runs after response is sent)
+      void scanAttachment({
+        attachmentId: attachment.id,
+        storageKey:   key,
+        mimeType:     data.mimetype,
+        communityId:  channel.community_id,
+        channelId,
+        uploaderId:   request.userId,
+      });
 
       request.log.info({ event: "attachment.uploaded", attachment_id: attachment.id });
       created(reply, { attachment: { ...attachment, url } });
