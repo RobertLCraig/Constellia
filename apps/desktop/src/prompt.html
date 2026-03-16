@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Constellia — Setup</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #1a1b26;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      padding: 1.5rem;
+    }
+    .card { width: 100%; max-width: 26rem; }
+    h1 { font-size: 1.25rem; margin-bottom: 0.25rem; }
+    p { font-size: 0.875rem; color: #a0aec0; margin-bottom: 1.25rem; }
+    label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 0.375rem; }
+    input {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.375rem;
+      border: 1px solid #2d2e4a;
+      background: #13141f;
+      color: #e2e8f0;
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+    input:focus { outline: 2px solid #7c6af7; border-color: transparent; }
+    button {
+      width: 100%;
+      padding: 0.5rem;
+      border-radius: 0.375rem;
+      border: none;
+      background: #7c6af7;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #6b5fe6; }
+    .error { color: #f87171; font-size: 0.875rem; margin-bottom: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Welcome to Constellia</h1>
+    <p>Enter the URL of your Constellia server to get started.</p>
+    <label for="server-url">Server URL</label>
+    <input id="server-url" type="url" value="http://localhost:3000" placeholder="https://chat.example.com" />
+    <p class="error" id="error" style="display:none"></p>
+    <button id="connect">Connect</button>
+  </div>
+  <script>
+    document.getElementById('connect').addEventListener('click', () => {
+      const input = document.getElementById('server-url');
+      const errorEl = document.getElementById('error');
+      let url = input.value.trim();
+      if (!url) {
+        errorEl.textContent = 'Please enter a server URL.';
+        errorEl.style.display = 'block';
+        return;
+      }
+      try { new URL(url); } catch {
+        errorEl.textContent = 'Please enter a valid URL (e.g. https://chat.example.com).';
+        errorEl.style.display = 'block';
+        return;
+      }
+      // Remove trailing slash
+      url = url.replace(/\/$/, '');
+      window.constelliaDesktop.submitServerUrl(url);
+    });
+    document.getElementById('server-url').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('connect').click();
+    });
+  </script>
+</body>
+</html>

@@ -8,8 +8,8 @@
 ## Current Focus
 
 - **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Task 1.14 — Desktop Client (Electron)
-- **Last Completed:** Task 1.13 — Web Client React + Vite (commit pending)
+- **Active Task:** Phase 1B — Categories + Channel ordering
+- **Last Completed:** Tasks 1.14–1.15 — Desktop (Electron) + Mobile (React Native + Expo)
 
 ---
 
@@ -68,13 +68,13 @@
   - Commit: pending
   - Notes: React 19 + Vite. AppContext (auth, activeCommunity, activeChannel). Login (+ MFA challenge flow), Register. CommunitySidebar, ChannelSidebar, MessageArea, MessageInput. Skip-nav link, aria-live regions, role=log, aria-current. Typing indicators via WS. CSS logical properties, prefers-reduced-motion. WebSocket client fully implemented (exponential backoff reconnect, PING heartbeat).
 
-- [ ] **Task 1.14** — Desktop Client (MVP Shell)
-  - Dependencies: Task 1.13
-  - Notes: Electron shell, server URL prompt on first launch, system tray, auto-updater, packaging for Win/Linux/macOS
+- [x] **Task 1.14** — Desktop Client (MVP Shell)
+  - Commit: pending
+  - Notes: Electron 34, Forge config (Squirrel/deb/dmg/zip). Main process: server URL stored in userData/config.json, prompt.html on first launch, system tray show/hide, single-instance lock, auto-updater (packaged only). Preload: contextBridge with getAppVersion + submitServerUrl. contextIsolation=true, nodeIntegration=false, CSP per-window.
 
-- [ ] **Task 1.15** — Mobile Client (MVP Shell)
-  - Dependencies: Task 1.8
-  - Notes: React Native + Expo, login/register/community/channel/message screens, WebSocket, a11y
+- [x] **Task 1.15** — Mobile Client (MVP Shell)
+  - Commit: pending
+  - Notes: React Native 0.76 + Expo 52 + expo-router. Screens: setup (server URL + health check), login (+ MFA), register (+ consent toggle), communities list, community→channels, channel→messages. Real-time via shared WS client. expo-secure-store for token + server URL. Full accessibilityRole/accessibilityLabel on interactive elements.
 
 ### Phase 1B — Channel Organisation
 
