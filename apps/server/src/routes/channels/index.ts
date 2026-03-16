@@ -27,8 +27,10 @@ const createSchema = z.object({
 
 const updateSchema = z.object({
   name: z.string().min(1).max(100).optional(),
+  description: z.string().max(1024).nullable().optional(),
   category_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
+  visible: z.boolean().optional(),
 });
 
 const channelRoutes: FastifyPluginAsync = async (fastify) => {
@@ -73,9 +75,11 @@ const channelRoutes: FastifyPluginAsync = async (fastify) => {
         id: true,
         community_id: true,
         name: true,
+        description: true,
         type: true,
         category_id: true,
         sort_order: true,
+        visible: true,
         created_at: true,
       },
     });
@@ -95,15 +99,26 @@ const channelRoutes: FastifyPluginAsync = async (fastify) => {
       throw e;
     }
 
+    // Non-owners only see visible channels
+    const isOwner = await prisma.communityMember.findFirst({
+      where: { user_id: request.userId, community_id: communityId, role: "owner", deleted_at: null },
+    });
+
     const channels = await prisma.channel.findMany({
-      where: { community_id: communityId, deleted_at: null },
+      where: {
+        community_id: communityId,
+        deleted_at: null,
+        ...(isOwner ? {} : { visible: true }),
+      },
       select: {
         id: true,
         community_id: true,
         name: true,
+        description: true,
         type: true,
         category_id: true,
         sort_order: true,
+        visible: true,
         created_at: true,
       },
       orderBy: [{ category_id: "asc" }, { sort_order: "asc" }],
@@ -140,16 +155,20 @@ const channelRoutes: FastifyPluginAsync = async (fastify) => {
       where: { id: channelId },
       data: {
         ...(parse.data.name && { name: parse.data.name.toLowerCase() }),
+        ...(parse.data.description !== undefined && { description: parse.data.description }),
         ...(parse.data.category_id !== undefined && { category_id: parse.data.category_id }),
         ...(parse.data.sort_order !== undefined && { sort_order: parse.data.sort_order }),
+        ...(parse.data.visible !== undefined && { visible: parse.data.visible }),
       },
       select: {
         id: true,
         community_id: true,
         name: true,
+        description: true,
         type: true,
         category_id: true,
         sort_order: true,
+        visible: true,
         created_at: true,
       },
     });

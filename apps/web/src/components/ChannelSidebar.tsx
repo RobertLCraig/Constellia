@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { api, type ApiResponse } from "../lib/api";
-import { useApp } from "../context/AppContext";
+import { useApp, useCurrentUser } from "../context/AppContext";
+import { LanguageSelector } from "./LanguageSelector";
 
 interface Channel {
   id: string;
@@ -49,8 +50,18 @@ export function ChannelSidebar() {
 
   return (
     <aside className="sidebar-channels" aria-label={`${communityName} channels`}>
-      <div className="channel-header" aria-label={communityName}>
-        {communityName}
+      <div className="channel-header" aria-label={communityName} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span>{communityName}</span>
+        {state.auth.user && communityName && (
+          <button
+            className="btn btn-icon btn-ghost"
+            aria-label="Community settings"
+            title="Community settings"
+            style={{ padding: "0.25rem" }}
+          >
+            ⚙️
+          </button>
+        )}
       </div>
 
       <ul className="channel-list" role="list">
@@ -73,7 +84,8 @@ export function ChannelSidebar() {
         )}
       </ul>
 
-      <div style={{ marginBlockStart: "auto", padding: "0.75rem" }}>
+      <div style={{ marginBlockStart: "auto", padding: "0.75rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+        <LanguageSelector />
         <button className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start" }} onClick={logout}>
           Sign out
         </button>

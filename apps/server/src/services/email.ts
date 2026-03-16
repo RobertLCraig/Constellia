@@ -19,7 +19,7 @@ import { logger } from "../lib/logger.js";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TEMPLATES_DIR = join(__dirname, "..", "email-templates");
 
-export type EmailTemplateName = "welcome" | "password-reset" | "invite" | "export-ready";
+export type EmailTemplateName = "welcome" | "password-reset" | "invite" | "export-ready" | "email-verification" | "content-report";
 
 interface EmailOptions {
   to: string; // PII — never logged

@@ -7,9 +7,11 @@
 
 ## Current Focus
 
-- **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Phase 2 planning
-- **Last Completed:** Phase 1B complete — Tasks 1.16–1.18 (categories, reorder, forum channels)
+- **Active Phase:** Phase 2 — UX, Stability & Moderation
+- **Active Task:** Phase 2 Execution (Metrics, i18n, UI Polishing)
+- **Worker:** Antigravity (Step 120+)
+- **Started:** 2026-03-16 11:15
+- **Last Completed:** Task 1.12 (Full Metrics), Task 2.3 (en-US support)
 
 ---
 
@@ -96,16 +98,20 @@
 
 - [ ] Improved Community/channel management UI
 - [ ] Drag-and-drop reordering
-- [ ] Invite link expiry, max uses, revocation
-- [ ] Basic kick/ban + moderation logs
-- [ ] Language selector; en-US.json
+- [x] Invite link expiry, max uses, revocation
+  - Notes: `Invite` table (code, max_uses, use_count, expires_at, revoked). POST/GET/DELETE /:id/invites (owner). POST /invites/:code/join with expiry+max-uses+ban checks, atomic use_count increment.
+- [x] Basic kick/ban + moderation logs
+  - Notes: `ModerationLog` table, `CommunityMember.banned` fields. Kick (soft-delete member), Ban (upsert with banned=true, pre-emptive ban supported), Unban. GET /:id/moderation/log (owner). Publishes MEMBER_LEFT on kick/ban.
+- [x] Language selector; en-US.json
 - [ ] RTL smoke test
-- [ ] Data export UI
-- [ ] Email verification UI
+- [ ] Data export download UI (needs storage/CDN endpoint)
+- [x] Email verification flow
+  - Notes: POST /auth/email/send-verification (authenticated), GET /auth/email/verify?token= — Redis 24h token, marks email_verified=true. Template: email-verification.html.
 - [ ] Desktop OS notification wiring
 - [ ] Mobile push notifications (FCM/APNs)
-- [ ] Channel descriptions, icons, visibility toggles
-- [ ] Prometheus /metrics full implementation
+- [x] Channel descriptions, visibility toggles
+  - Notes: `Channel.description` (String?), `Channel.visible` (Boolean, default true). Non-owners only see visible=true channels in list. PATCH /channels/:id accepts description+visible.
+- [x] Prometheus /metrics full implementation
 
 ## Phase 3 — Central Auth + OAuth
 

@@ -39,7 +39,10 @@ import mfaRoutes from "./routes/auth/mfa.js";
 import sessionsRoute from "./routes/account/sessions.js";
 import exportRoute from "./routes/account/export.js";
 import deleteAccountRoute from "./routes/account/delete.js";
-import communityRoutes, { inviteJoinRoute } from "./routes/communities/index.js";
+import communityRoutes from "./routes/communities/index.js";
+import { inviteRoutes, inviteJoinRoute } from "./routes/communities/invites.js";
+import moderationRoutes from "./routes/communities/moderation.js";
+import verifyEmailRoutes from "./routes/auth/verify-email.js";
 import channelRoutes from "./routes/channels/index.js";
 import messageRoutes from "./routes/messages/index.js";
 import reportRoutes from "./routes/messages/report.js";
@@ -116,6 +119,7 @@ async function bootstrap(): Promise<void> {
           await authRouter.register(refreshRoute);
           await authRouter.register(passwordResetRoute);
           await authRouter.register(mfaRoutes, { prefix: "/mfa" });
+          await authRouter.register(verifyEmailRoutes);
         },
         { prefix: "/auth" },
       );
@@ -132,6 +136,8 @@ async function bootstrap(): Promise<void> {
 
       // Communities (Tasks 1.5 + 1.6)
       await api.register(communityRoutes, { prefix: "/communities" });
+      await api.register(inviteRoutes, { prefix: "/communities" });
+      await api.register(moderationRoutes, { prefix: "/communities" });
       await api.register(inviteJoinRoute);
 
       // Channels (Task 1.7)

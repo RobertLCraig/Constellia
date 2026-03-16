@@ -15,6 +15,7 @@ export interface AppState {
   auth: AuthState;
   activeCommunityId: string | null;
   activeChannelId: string | null;
+  locale: string;
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────────
@@ -23,7 +24,8 @@ type Action =
   | { type: "LOGIN"; auth: AuthState }
   | { type: "LOGOUT" }
   | { type: "SET_COMMUNITY"; id: string }
-  | { type: "SET_CHANNEL"; id: string | null };
+  | { type: "SET_CHANNEL"; id: string | null }
+  | { type: "SET_LOCALE"; locale: string };
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -35,6 +37,8 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, activeCommunityId: action.id, activeChannelId: null };
     case "SET_CHANNEL":
       return { ...state, activeChannelId: action.id };
+    case "SET_LOCALE":
+      return { ...state, locale: action.locale };
     default:
       return state;
   }
@@ -48,6 +52,7 @@ interface AppContextValue {
   logout: () => void;
   setActiveCommunity: (id: string) => void;
   setActiveChannel: (id: string | null) => void;
+  setLocale: (locale: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -59,6 +64,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     auth: savedAuth,
     activeCommunityId: null,
     activeChannelId: null,
+    locale: localStorage.getItem("constellia_locale") ?? "en-GB",
   });
 
   // Restore WS connection on page load if already logged in
@@ -81,9 +87,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setActiveCommunity = (id: string) => dispatch({ type: "SET_COMMUNITY", id });
   const setActiveChannel = (id: string | null) => dispatch({ type: "SET_CHANNEL", id });
+  const setLocale = (locale: string) => {
+    localStorage.setItem("constellia_locale", locale);
+    dispatch({ type: "SET_LOCALE", locale });
+  };
 
   return (
-    <AppContext.Provider value={{ state, login, logout, setActiveCommunity, setActiveChannel }}>
+    <AppContext.Provider value={{ state, login, logout, setActiveCommunity, setActiveChannel, setLocale }}>
       {children}
     </AppContext.Provider>
   );

@@ -120,6 +120,7 @@ model Community {
   members  CommunityMember[]
   channels Channel[]
   categories Category[]
+  invites  Invite[]
 
   @@map("communities")
 }
@@ -129,6 +130,10 @@ model CommunityMember {
   community_id String   @db.Uuid
   user_id      String   @db.Uuid
   role         String   @default("member") // owner | member
+  banned       Boolean  @default(false)
+  banned_at    DateTime?
+  banned_by    String?  @db.Uuid // PII: GDPR — anonymised on erasure
+  ban_reason   String?
 
   joined_at  DateTime  @default(now())
   deleted_at DateTime?
@@ -138,6 +143,45 @@ model CommunityMember {
 
   @@unique([community_id, user_id])
   @@map("community_members")
+}
+
+// =============================================================================
+// INVITES — Phase 2 (expiry, max uses, revocation)
+// =============================================================================
+
+model Invite {
+  id           String   @id @default(uuid()) @db.Uuid
+  community_id String   @db.Uuid
+  created_by   String   @db.Uuid
+  code         String   @unique
+  max_uses     Int?     // null = unlimited
+  use_count    Int      @default(0)
+  expires_at   DateTime?
+  revoked      Boolean  @default(false)
+
+  created_at DateTime @default(now())
+
+  community Community @relation(fields: [community_id], references: [id])
+
+  @@map("invites")
+}
+
+// =============================================================================
+// MODERATION LOGS — Phase 2
+// =============================================================================
+
+model ModerationLog {
+  id           String  @id @default(uuid()) @db.Uuid
+  community_id String  @db.Uuid
+  actor_id     String? @db.Uuid // PII: GDPR — anonymised on erasure
+  target_id    String? @db.Uuid // PII: GDPR — anonymised on erasure
+  action       String  // kick | ban | unban | delete_message | invite_revoke
+  reason       String?
+  metadata     Json?   // Additional context (e.g. message_id for delete_message)
+
+  created_at DateTime @default(now())
+
+  @@map("moderation_logs")
 }
 
 // =============================================================================
@@ -169,8 +213,10 @@ model Channel {
   community_id String  @db.Uuid
   category_id  String? @db.Uuid
   name         String
+  description  String? // Phase 2: channel topic/description shown in header
   type         String  @default("text") // text | forum | voice (voice: Phase 5)
   sort_order   Int     @default(0)
+  visible      Boolean @default(true)   // Phase 2: hidden channels (owner-only view)
 
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt
