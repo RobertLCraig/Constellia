@@ -7,9 +7,11 @@
 
 ## Current Focus
 
-- **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Phase 2 planning
-- **Last Completed:** Phase 1B complete — Tasks 1.16–1.18 (categories, reorder, forum channels)
+- **Active Phase:** Phase 6 — End-to-End Encryption
+- **Active Task:** Phase 5 complete; ready for Phase 6
+- **Worker:** Antigravity (Step 120+)
+- **Started:** 2026-03-16 11:15
+- **Last Completed:** Task 1.12 (Full Metrics), Task 2.3 (en-US support)
 
 ---
 
@@ -94,50 +96,80 @@
 
 ## Phase 2 — UX, Stability & Moderation
 
-- [ ] Improved Community/channel management UI
-- [ ] Drag-and-drop reordering
-- [ ] Invite link expiry, max uses, revocation
-- [ ] Basic kick/ban + moderation logs
-- [ ] Language selector; en-US.json
-- [ ] RTL smoke test
-- [ ] Data export UI
-- [ ] Email verification UI
-- [ ] Desktop OS notification wiring
-- [ ] Mobile push notifications (FCM/APNs)
-- [ ] Channel descriptions, icons, visibility toggles
-- [ ] Prometheus /metrics full implementation
+- [x] Improved Community/channel management UI
+  - Notes: CreateCommunityModal, CommunitySettingsModal, CreateChannelModal, AccountPanel. CommunitySidebar + ChannelSidebar wired up. "+" create buttons, ⚙️ settings modal (owner only).
+- [x] Drag-and-drop channel reordering
+  - Notes: HTML5 native drag events on channel list items. Optimistic reorder in state; persists via PATCH /communities/:id/channels/reorder on drop.
+- [x] Invite link expiry, max uses, revocation
+  - Notes: `Invite` table (code, max_uses, use_count, expires_at, revoked). POST/GET/DELETE /:id/invites (owner). POST /invites/:code/join with expiry+max-uses+ban checks, atomic use_count increment.
+- [x] Basic kick/ban + moderation logs
+  - Notes: `ModerationLog` table, `CommunityMember.banned` fields. Kick (soft-delete member), Ban (upsert with banned=true, pre-emptive ban supported), Unban. GET /:id/moderation/log (owner). Publishes MEMBER_LEFT on kick/ban.
+- [x] Language selector; en-US.json
+- [x] RTL smoke test
+  - Notes: AppContext.setLocale sets html[dir]=rtl for ar/he/fa/ur/ps; applies on init. global.css has [dir="rtl"] overrides for sidebar order, flex direction, panel slide direction.
+- [x] Data export download UI
+  - Notes: AccountPanel shows export job list with status + Download link. GET /account/export lists jobs; GET /account/export/:token/download streams JSON file. Download token only exposed when complete + not expired.
+- [x] Email verification flow
+  - Notes: POST /auth/email/send-verification (authenticated), GET /auth/email/verify?token= — Redis 24h token, marks email_verified=true. Template: email-verification.html. AccountPanel shows verification status + send button.
+- [x] Desktop OS notification wiring
+  - Notes: Electron Notification API via IPC (show-notification handler in main.ts). Preload exposes showNotification(). useDesktopNotifications hook: on MESSAGE_CREATED WS event while window hidden → calls constelliaDesktop.showNotification or falls back to Web Notifications API.
+- [x] Mobile push notifications (Expo → FCM/APNs)
+  - Notes: PushToken model (user_id, platform, token). PUT/DELETE /account/push-token. push.ts BullMQ worker sends via Expo push API (batched 100). main.ts worker fans out PUSH_SEND jobs on MESSAGE_CREATED. Mobile: notifications.ts requests permissions + registers Expo token on login.
+- [x] Channel descriptions, visibility toggles
+  - Notes: `Channel.description` (String?), `Channel.visible` (Boolean, default true). Non-owners only see visible=true channels in list. PATCH /channels/:id accepts description+visible.
+- [x] Prometheus /metrics full implementation
 
 ## Phase 3 — Central Auth + OAuth
 
-- [ ] Optional central auth server
-- [ ] OAuth: Microsoft, Google, Apple, LinkedIn
-- [ ] Biometric auth on mobile
+- [x] OAuth: Google, Microsoft, Apple, LinkedIn
+  - Notes: oauth-providers.ts — PKCE (S256), buildAuthUrl, exchangeCode, fetchUserInfo (normalized across providers; Apple uses ES256 JWT client_secret + id_token JWK verification). oauth.ts routes: GET /auth/oauth/providers, GET /auth/oauth/:provider (initiate + state in Redis 10m), GET /auth/oauth/:provider/callback (validate state → exchange → one-time code in Redis 5m), POST /auth/oauth/exchange (atomic code lookup+delete → tokens). findOrCreateOAuthUser: match OAuthAccount, then email, then create new. Web Login + Register pages show OAuth buttons above form; handle ?oauth_code= callback. OAuthAccount model in Prisma.
+- [x] Biometric auth on mobile
+  - Notes: biometrics.ts — isBiometricAvailable, getSupportedBiometricType, setBiometricEnabled/isBiometricEnabled (SecureStore), authenticateWithBiometrics, attemptBiometricUnlock. Login screen auto-prompts biometric unlock on mount, restores session via stored refresh token. Post-login Alert offers opt-in. oauth-callback.tsx screen handles constellia://auth-callback deep link, exchanges code, offers biometric opt-in.
+- [x] Optional central auth server (apps/auth-server)
+  - Notes: Standalone Fastify service issuing RS256 JWTs. Schema: User, OAuthAccount, RefreshToken. GET /.well-known/jwks.json (public key for remote verification, 1h cache). GET /.well-known/openid-configuration (OIDC discovery). POST /api/v1/auth/token (grant_type=password + refresh_token with rotation). Constellia server's external-auth.ts validates tokens via createRemoteJWKSet. env.ts: JWT_PRIVATE/PUBLIC_KEY_PATH, JWT_ISSUER, JWT_AUDIENCE, TTL knobs.
+- [x] Mobile OAuth (deep-link flow)
+  - Notes: oauth.ts (mobile lib) — initiateOAuth opens browser via Linking.openURL; exchangeOAuthCode calls /oauth/exchange. oauth-callback.tsx Expo Router screen handles constellia://auth-callback?oauth_code= deep link.
 
 ## Phase 4 — Message Editing, Deletion & Rich Permissions
 
-- [ ] User edit/delete own messages
-- [ ] Edit history
-- [ ] Per-channel permission overrides per role
+- [x] User edit/delete own messages
+  - Notes: PATCH /channels/:id/messages/:id — author or MANAGE_MESSAGES permission. Stores old content in MessageEdit, sets edited_at, publishes MESSAGE_UPDATED WS event. DELETE now also checks MANAGE_MESSAGES for non-authors (was requireOwner). Web: inline textarea edit on own/manageable messages (Enter=save, Esc=cancel). Delete button with danger hover.
+- [x] Edit history
+  - Notes: MessageEdit model (message_id, content, edited_at). GET /channels/:id/messages/:id/edits — members can view. Web: "edited" badge (styled link button) opens EditHistoryModal with chronological list of previous versions + current.
+- [x] Per-channel permission overrides per role
+  - Notes: ChannelPermissionOverride model (channel_id, role, allow[], deny[] — JSON arrays). MemberRole.MODERATOR added. ChannelPermission enum (SEND_MESSAGES, READ_MESSAGES, MANAGE_MESSAGES, MANAGE_CHANNEL, ATTACH_FILES). permissions.ts: hasChannelPermission, requireChannelPermission, requireModerator. Default allow by role: moderator=[SEND,READ,MANAGE_MESSAGES]; member=[SEND,READ]. GET/PUT /communities/:id/channels/:id/permissions — owner only. Web: 🔒 button per channel in ChannelSidebar opens ChannelPermissionsModal with allow/deny toggles per role (cycle: default→allow→deny).
 
 ## Phase 5 — Voice & Media
 
-- [ ] Voice channels (WebRTC + coturn)
-- [ ] File uploads via storage abstraction
-- [ ] Media previews, link unfurling
+- [x] Voice channels (WebRTC + coturn)
+  - Notes: WS signaling relay — VOICE_JOIN/LEAVE/SIGNAL/MUTE (client) → VOICE_USER_JOINED/LEFT/SIGNAL/STATE (server). Redis set `voice:participants:{channelId}` (2h TTL). HMAC-SHA1 time-limited TURN credentials (RFC 5766) via GET /voice/:id/turn. TURN_URL + TURN_SECRET env vars. Disconnect cleanup removes user from all voice sets. Web: useVoice hook (RTCPeerConnection mesh, getUserMedia, perfect negotiation), VoiceChannel.tsx component (connect/disconnect, mute toggle, participant list, remote audio elements). AppContext carries activeChannelType; App.tsx routes to VoiceChannel vs MessageArea. apps/coturn/turnserver.conf with HMAC auth-secret.
+- [x] File uploads via storage abstraction
+  - Notes: storage.ts abstraction: LocalStorage (fs.promises) + S3Storage (@aws-sdk/client-s3 + s3-request-presigner). Attachment Prisma model (message_id nullable, channel_id, storage_key, mime_type, size_bytes, width/height for images). POST /channels/:id/attachments (multipart, ATTACH_FILES permission, 10MB default cap, MIME allowlist). GET /attachments/:id (membership check, stream local or redirect S3 presigned URL). DELETE /attachments/:id. message.send accepts attachment_ids[], links via updateMany. MessageInput: 📎 button → hidden file input → upload to API → pending chip list → sent with message. MessageArea: renders image (img)/video/audio/file attachments per MIME type.
+- [x] Media previews, link unfurling
+  - Notes: GET /api/v1/unfurl?url= — parses og:/twitter:/html meta tags; SSRF prevention (blocked private IP ranges, http/https only); 500KB response cap; stops at </head>; Redis cache 1h. Web: LinkPreview component fetches on mount, renders border-start card with og:image/title/description (max 3 per message, deduped URLs).
 
 ## Phase 6 — End-to-End Encryption
 
-- [ ] Signal Protocol (Double Ratchet + X3DH) for DMs
-- [ ] packages/crypto fully implemented
-- [ ] Key exchange, rotation, multi-device
-- [ ] Key backup
+- [x] Signal Protocol (Double Ratchet + X3DH) for DMs
+  - Notes: packages/crypto — X25519/Ed25519 via @noble/curves, HKDF via @noble/hashes. primitives.ts (AES-256-GCM via SubtleCrypto), x3dh.ts (full X3DH sender+receiver with SPK signature verification), double-ratchet.ts (full DR: DH ratchet step, symmetric chain, skipped key storage MAX_SKIP=1000, state serialization), session.ts (combines X3DH+DR).
+- [x] packages/crypto fully implemented
+  - Notes: @constellia/crypto re-exports all. generateDhKeyPair, generateSigningKeyPair, sign, verify, hkdfDerive, hmacSha256, aesGcmEncrypt/Decrypt, toBase64/fromBase64.
+- [x] Key exchange, rotation, multi-device
+  - Notes: UserKey (identity/signing/SPK per device, unique), OneTimePreKey (separate table, consumed_at tracking). PUT /keys/bundle, GET /keys/:userId (consumes OTPK atomically), PUT /keys/signed-prekey, POST /keys/one-time-prekeys, GET /keys/count. Key init + OTPK replenishment in CommunitySidebar on login.
+- [x] Web Client — DM UI
+  - Notes: keyStore.ts (IndexedDB for keys+sessions), e2e.ts (generateAndUploadKeyBundle, replenishOneTimePrekeys, encryptDm, decryptDm using lower-level x3dh+ratchet functions). useDms.ts hook (conversations, messages, sendDm, startConversation, WS DIRECT_MESSAGE_CREATED). DmList.tsx (conversation list + user search modal). DmThread.tsx (message bubbles, date separators, encrypted send). DM view toggled via CommunitySidebar 💬 icon; AppContext dmView state.
+- [ ] Key backup (encrypted export/import)
 
 ## Phase 7 — Advanced Moderation & Compliance
 
-- [ ] Full custom role system
-- [ ] Moderation dashboard
-- [ ] Audit log
-- [ ] CSAM detection API integration
+- [x] Full custom role system
+  - Notes: `CommunityRole` + `RoleMembership` Prisma models. CRUD at `/communities/:id/roles`. Role assignment/removal at `/communities/:id/members/:userId/roles/:roleId`. `RolesTab` in `ModerationModal` for owner UI. All writes emit audit log entries.
+- [x] Moderation dashboard
+  - Notes: `ModerationModal.tsx` tabbed UI (Reports / Members / Roles / Audit Log). Reports tab: list + dismiss/delete_message/escalate actions. Members tab: search + custom role assignment with click-to-remove chips. Triggered via 🛡️ button in ChannelSidebar header (owner only).
+- [x] Audit log
+  - Notes: `AuditLog` Prisma model. `writeAuditLog()` helper called throughout (kick/ban/unban/role ops/message delete). GET `/communities/:id/audit-log` with cursor pagination. `AuditLogTab` in `ModerationModal` with "load more".
+- [x] CSAM detection API integration
+  - Notes: `scanAttachment()` called async (non-blocking) after upload. Submits image to `CSAM_API_ENDPOINT` (PhotoDNA-compatible). On match: deletes from storage, soft-deletes attachment, creates `CsamReport`. Admin review at `/api/v1/admin/csam-reports` (guarded by `x-admin-secret` header). No-op if env vars not set.
 
 ## Phase 8 — Optional P2P Architecture
 

@@ -25,6 +25,7 @@ import { prisma } from "../lib/prisma.js";
 import { publish, subscribe, communityChannel, channelTopic, userChannel } from "./pubsub.js";
 import { setPresence, clearPresence } from "./presence.js";
 import { logger } from "../lib/logger.js";
+import { redisPub as redis } from "../lib/redis.js";
 import { ServerEvent, ClientEvent, PresenceStatus } from "@constellia/shared";
 
 export async function handleWebSocketConnection(
@@ -162,17 +163,118 @@ export async function handleWebSocketConnection(
           break;
         }
 
+        case ClientEvent.VOICE_JOIN: {
+          const payload = parsed.payload as { channel_id?: string };
+          if (!payload?.channel_id) return;
+
+          const voiceChannel = await prisma.channel.findFirst({
+            where: { id: payload.channel_id, type: "voice", deleted_at: null },
+            select: { community_id: true },
+          });
+          if (!voiceChannel) return;
+
+          const voiceMember = await prisma.communityMember.findFirst({
+            where: { user_id: userId, community_id: voiceChannel.community_id, deleted_at: null },
+          });
+          if (!voiceMember) return;
+
+          const participantsKey = `voice:participants:${payload.channel_id}`;
+          await redis.sadd(participantsKey, userId);
+          await redis.expire(participantsKey, 7200); // 2h TTL (safety net)
+          voiceChannels.add(payload.channel_id);
+
+          const participants = await redis.smembers(participantsKey);
+
+          // Tell all existing participants about the new joiner
+          await publish(channelTopic(payload.channel_id), ServerEvent.VOICE_USER_JOINED, {
+            user_id: userId,
+            channel_id: payload.channel_id,
+            participants,
+          });
+
+          // Send current state to the new joiner directly
+          send(ServerEvent.VOICE_STATE, {
+            channel_id: payload.channel_id,
+            participants,
+          });
+          break;
+        }
+
+        case ClientEvent.VOICE_LEAVE: {
+          const payload = parsed.payload as { channel_id?: string };
+          if (!payload?.channel_id) return;
+
+          voiceChannels.delete(payload.channel_id);
+          const participantsKey = `voice:participants:${payload.channel_id}`;
+          await redis.srem(participantsKey, userId);
+          const participants = await redis.smembers(participantsKey);
+
+          await publish(channelTopic(payload.channel_id), ServerEvent.VOICE_USER_LEFT, {
+            user_id: userId,
+            channel_id: payload.channel_id,
+            participants,
+          });
+          break;
+        }
+
+        case ClientEvent.VOICE_SIGNAL: {
+          // WebRTC signaling relay — forward to specific peer via user channel
+          const payload = parsed.payload as {
+            to?: string;
+            channel_id?: string;
+            type?: string;
+            data?: unknown;
+          };
+          if (!payload?.to || !payload?.channel_id) return;
+
+          await publish(userChannel(payload.to), ServerEvent.VOICE_SIGNAL, {
+            from: userId,
+            channel_id: payload.channel_id,
+            type: payload.type,
+            data: payload.data,
+          });
+          break;
+        }
+
+        case ClientEvent.VOICE_MUTE: {
+          const payload = parsed.payload as { channel_id?: string; muted?: boolean };
+          if (!payload?.channel_id) return;
+
+          await publish(channelTopic(payload.channel_id), ServerEvent.VOICE_STATE, {
+            user_id: userId,
+            channel_id: payload.channel_id,
+            muted: payload.muted ?? true,
+          });
+          break;
+        }
+
         default:
           break;
       }
     })();
   });
 
+  // Track which voice channels this user has joined so we can clean up on disconnect
+  const voiceChannels = new Set<string>();
+
   // ── Disconnect ─────────────────────────────────────────────────────────────
   socket.on("close", () => {
     void (async () => {
       for (const unsub of unsubscribers) unsub();
       await clearPresence(userId);
+
+      // Remove from all voice channels and notify remaining participants
+      for (const voiceChannelId of voiceChannels) {
+        const participantsKey = `voice:participants:${voiceChannelId}`;
+        await redis.srem(participantsKey, userId);
+        const remaining = await redis.smembers(participantsKey);
+        await publish(channelTopic(voiceChannelId), ServerEvent.VOICE_USER_LEFT, {
+          user_id: userId,
+          channel_id: voiceChannelId,
+          participants: remaining,
+        });
+      }
+
       logger.info({ event: "ws.disconnect", request_id: requestId }, "WebSocket disconnected");
     })();
   });

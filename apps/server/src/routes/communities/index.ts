@@ -12,11 +12,9 @@
 
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { randomBytes } from "node:crypto";
 import { prisma } from "../../lib/prisma.js";
 import { requireMembership, requireOwner, PermissionError } from "../../lib/permissions.js";
 import { ok, created, err, forbidden, notFound } from "../../lib/response.js";
-import { MemberRole } from "@constellia/shared";
 
 const createSchema = z.object({
   name: z.string().min(2).max(100),
@@ -154,75 +152,7 @@ const communityRoutes: FastifyPluginAsync = async (fastify) => {
     ok(reply, { community });
   });
 
-  // ── Generate invite link (owner only) ──
-  fastify.post("/:id/invites", { preHandler }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-
-    try {
-      await requireOwner(request.userId, id);
-    } catch (e) {
-      if (e instanceof PermissionError) { forbidden(reply); return; }
-      throw e;
-    }
-
-    const inviteCode = randomBytes(6).toString("base64url");
-
-    await prisma.community.update({
-      where: { id },
-      data: { invite_code: inviteCode },
-    });
-
-    const inviteUrl = `${(await import("../../lib/env.js")).env.APP_URL}/invite/${inviteCode}`;
-
-    ok(reply, { invite_code: inviteCode, invite_url: inviteUrl });
-  });
 };
-
-// ── Join via invite link (separate top-level route) ──
-export const inviteJoinRoute: FastifyPluginAsync = async (fastify) => {
-  fastify.post(
-    "/invites/:token/join",
-    { preHandler: [fastify.authenticate] },
-    async (request, reply) => {
-      const { token } = request.params as { token: string };
-
-      const community = await prisma.community.findFirst({
-        where: { invite_code: token, deleted_at: null },
-        select: { id: true, name: true, description: true, owner_id: true },
-      });
-
-      if (!community) {
-        err(reply, "INVITE_INVALID", "Invalid or expired invite link.", 404);
-        return;
-      }
-
-      // Check if already a member
-      const existing = await prisma.communityMember.findFirst({
-        where: {
-          community_id: community.id,
-          user_id: request.userId,
-          deleted_at: null,
-        },
-      });
-
-      if (existing) {
-        ok(reply, { community, already_member: true });
-        return;
-      }
-
-      await prisma.communityMember.create({
-        data: {
-          community_id: community.id,
-          user_id: request.userId,
-          role: MemberRole.MEMBER,
-        },
-      });
-
-      request.log.info({ event: "community.member.joined", community_id: community.id });
-
-      created(reply, { community, already_member: false });
-    },
-  );
-};
+// Note: invite creation/listing/revocation handled by communities/invites.ts (Phase 2)
 
 export default communityRoutes;

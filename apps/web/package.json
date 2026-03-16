@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@constellia/shared": "workspace:*",
+    "@constellia/crypto": "workspace:*",
     "@constellia/i18n": "workspace:*",
     "@constellia/api-client": "workspace:*",
     "@constellia/ui": "workspace:*",

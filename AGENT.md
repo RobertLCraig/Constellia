@@ -171,8 +171,23 @@ To prevent work duplication and state corruption when multiple agents (AI or hum
 
 ---
 
+## Git Branching Strategy
+
+To maintain stability and enable QA/UAT:
+
+1. **`dev`**: The primary integration branch for the current phase. All agents and humans commit to `dev`.
+2. **`QA`**: Stability branch. Merged from `dev` at the end of a phase for User Acceptance Testing (UAT) and bug fixing.
+3. **`main`**: Production-ready code. Merged from `QA` after successful UAT.
+
+Workflow: `working-branch` (optional for small tasks) -> `dev` -> `QA` -> `main`.
+Each Phase should be fully stable on `QA` before moving to `main`.
+
+---
+
 ## Phase History
 
 | Phase | Status | Started | Completed |
 |---|---|---|---|
-| Phase 1A | In Progress | 2026-03-16 | — |
+| Phase 1A | Complete | 2026-03-16 | 2026-03-16 |
+| Phase 1B | Complete | 2026-03-16 | 2026-03-16 |
+| Phase 2 | In Progress | 2026-03-16 | — |

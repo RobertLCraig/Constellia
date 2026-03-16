@@ -10,6 +10,7 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import fastifyWebSocket from "@fastify/websocket";
+import multipart from "@fastify/multipart";
 import { env } from "./lib/env.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
@@ -36,20 +37,37 @@ import logoutRoute from "./routes/auth/logout.js";
 import refreshRoute from "./routes/auth/refresh.js";
 import passwordResetRoute from "./routes/auth/password-reset.js";
 import mfaRoutes from "./routes/auth/mfa.js";
+import oauthRoutes from "./routes/auth/oauth.js";
 import sessionsRoute from "./routes/account/sessions.js";
 import exportRoute from "./routes/account/export.js";
+import pushTokenRoute from "./routes/account/push-token.js";
 import deleteAccountRoute from "./routes/account/delete.js";
-import communityRoutes, { inviteJoinRoute } from "./routes/communities/index.js";
+import communityRoutes from "./routes/communities/index.js";
+import { inviteRoutes, inviteJoinRoute } from "./routes/communities/invites.js";
+import moderationRoutes from "./routes/communities/moderation.js";
+import verifyEmailRoutes from "./routes/auth/verify-email.js";
 import channelRoutes from "./routes/channels/index.js";
+import channelPermissionRoutes from "./routes/channels/permissions.js";
 import messageRoutes from "./routes/messages/index.js";
 import reportRoutes from "./routes/messages/report.js";
 import categoryRoutes from "./routes/categories/index.js";
 import forumRoutes from "./routes/forum/index.js";
+import attachmentRoutes from "./routes/attachments/index.js";
+import voiceRoutes from "./routes/voice/index.js";
+import unfurlRoutes from "./routes/unfurl/index.js";
+import keyRoutes from "./routes/keys/index.js";
+import dmRoutes from "./routes/dm/index.js";
+import userRoutes from "./routes/users/index.js";
+import roleRoutes from "./routes/roles/index.js";
+import auditRoutes from "./routes/audit/index.js";
+import dashboardRoutes from "./routes/moderation/dashboard.js";
+import adminRoutes from "./routes/moderation/admin.js";
 import { handleWebSocketConnection } from "./ws/handler.js";
 import { redisSub, redisPub } from "./lib/redis.js";
 import { startMainWorker } from "./workers/main.js";
 import { startEmailWorker } from "./workers/email.js";
 import { startExportWorker } from "./workers/export.js";
+import { startPushWorker } from "./workers/push.js";
 
 const APP_VERSION = process.env["npm_package_version"] ?? "0.1.0";
 
@@ -71,6 +89,7 @@ async function bootstrap(): Promise<void> {
   await fastify.register(redisPlugin);
   await fastify.register(authPlugin);
   await fastify.register(fastifyWebSocket);
+  await fastify.register(multipart);
 
   await fastify.register(cors, {
     origin: env.NODE_ENV === "development" ? true : env.APP_URL,
@@ -116,6 +135,8 @@ async function bootstrap(): Promise<void> {
           await authRouter.register(refreshRoute);
           await authRouter.register(passwordResetRoute);
           await authRouter.register(mfaRoutes, { prefix: "/mfa" });
+          await authRouter.register(verifyEmailRoutes);
+          await authRouter.register(oauthRoutes, { prefix: "/oauth" });
         },
         { prefix: "/auth" },
       );
@@ -125,6 +146,7 @@ async function bootstrap(): Promise<void> {
         async (accountRouter) => {
           await accountRouter.register(sessionsRoute);
           await accountRouter.register(exportRoute);
+          await accountRouter.register(pushTokenRoute);
           await accountRouter.register(deleteAccountRoute);
         },
         { prefix: "/account" },
@@ -132,10 +154,13 @@ async function bootstrap(): Promise<void> {
 
       // Communities (Tasks 1.5 + 1.6)
       await api.register(communityRoutes, { prefix: "/communities" });
+      await api.register(inviteRoutes, { prefix: "/communities" });
+      await api.register(moderationRoutes, { prefix: "/communities" });
       await api.register(inviteJoinRoute);
 
-      // Channels (Task 1.7)
+      // Channels (Task 1.7) + Channel permissions (Phase 4)
       await api.register(channelRoutes, { prefix: "/communities" });
+      await api.register(channelPermissionRoutes, { prefix: "/communities" });
 
       // Messages (Task 1.8) + Content Reporting (Task 1.11)
       await api.register(messageRoutes, { prefix: "/channels" });
@@ -146,6 +171,36 @@ async function bootstrap(): Promise<void> {
 
       // Forum channels — threads + replies (Task 1.18)
       await api.register(forumRoutes, { prefix: "/channels" });
+
+      // Attachments (Phase 5)
+      await api.register(attachmentRoutes);
+
+      // Voice (Phase 5)
+      await api.register(voiceRoutes, { prefix: "/voice" });
+
+      // Link unfurling (Phase 5)
+      await api.register(unfurlRoutes, { prefix: "/unfurl" });
+
+      // E2E Encryption — Key distribution (Phase 6)
+      await api.register(keyRoutes, { prefix: "/keys" });
+
+      // E2E Encryption — Direct messages (Phase 6)
+      await api.register(dmRoutes, { prefix: "/conversations" });
+
+      // User search (Phase 6 — DM discovery)
+      await api.register(userRoutes, { prefix: "/users" });
+
+      // Custom roles (Phase 7)
+      await api.register(roleRoutes, { prefix: "/communities" });
+
+      // Audit log (Phase 7)
+      await api.register(auditRoutes, { prefix: "/communities" });
+
+      // Moderation dashboard (Phase 7)
+      await api.register(dashboardRoutes, { prefix: "/communities" });
+
+      // CSAM admin (Phase 7)
+      await api.register(adminRoutes, { prefix: "/admin" });
     },
     { prefix: API_PREFIX },
   );
@@ -184,6 +239,7 @@ async function bootstrap(): Promise<void> {
     startMainWorker();
     startEmailWorker();
     startExportWorker();
+    startPushWorker();
     logger.info({ event: "workers.started" }, "BullMQ workers started");
   }
 

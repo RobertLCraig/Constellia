@@ -14,6 +14,10 @@ export enum ClientEvent {
   PRESENCE_UPDATE = "PRESENCE_UPDATE",
   CHANNEL_JOIN = "CHANNEL_JOIN",
   CHANNEL_LEAVE = "CHANNEL_LEAVE",
+  VOICE_JOIN = "VOICE_JOIN",
+  VOICE_LEAVE = "VOICE_LEAVE",
+  VOICE_SIGNAL = "VOICE_SIGNAL",   // WebRTC offer/answer/ICE relay
+  VOICE_MUTE = "VOICE_MUTE",
 }
 
 // ---------------------------------------------------------------------------
@@ -33,6 +37,11 @@ export enum ServerEvent {
   CHANNEL_DELETED = "CHANNEL_DELETED",
   COMMUNITY_UPDATED = "COMMUNITY_UPDATED",
   ERROR = "ERROR",
+  VOICE_USER_JOINED = "VOICE_USER_JOINED",
+  VOICE_USER_LEFT = "VOICE_USER_LEFT",
+  VOICE_SIGNAL = "VOICE_SIGNAL",
+  VOICE_STATE = "VOICE_STATE",     // full state snapshot on join
+  DIRECT_MESSAGE_CREATED = "DIRECT_MESSAGE_CREATED",
 }
 
 // ---------------------------------------------------------------------------
@@ -47,6 +56,7 @@ export enum JobEvent {
   EMAIL_SEND = "EMAIL_SEND",
   PUSH_SEND = "PUSH_SEND",
   MENTION_CREATED = "MENTION_CREATED",
+  ATTACHMENT_UPLOAD = "ATTACHMENT_UPLOAD",
 }
 
 // ---------------------------------------------------------------------------
@@ -72,7 +82,44 @@ export enum ChannelType {
 // ---------------------------------------------------------------------------
 export enum MemberRole {
   OWNER = "owner",
+  MODERATOR = "moderator",
   MEMBER = "member",
+}
+
+// ---------------------------------------------------------------------------
+// Channel permission keys
+// ---------------------------------------------------------------------------
+export enum ChannelPermission {
+  SEND_MESSAGES = "SEND_MESSAGES",
+  READ_MESSAGES = "READ_MESSAGES",
+  MANAGE_MESSAGES = "MANAGE_MESSAGES", // Edit/delete any message
+  MANAGE_CHANNEL = "MANAGE_CHANNEL",   // Edit channel settings
+  ATTACH_FILES = "ATTACH_FILES",       // Phase 5: file uploads
+  MANAGE_ROLES = "MANAGE_ROLES",       // Phase 7: assign/remove custom roles
+  VIEW_AUDIT_LOG = "VIEW_AUDIT_LOG",   // Phase 7: view audit log
+  MANAGE_MEMBERS = "MANAGE_MEMBERS",   // Phase 7: kick/ban/unban
+}
+
+// ---------------------------------------------------------------------------
+// Audit log action types (Phase 7)
+// ---------------------------------------------------------------------------
+export enum AuditAction {
+  KICK_MEMBER        = "KICK_MEMBER",
+  BAN_MEMBER         = "BAN_MEMBER",
+  UNBAN_MEMBER       = "UNBAN_MEMBER",
+  DELETE_MESSAGE     = "DELETE_MESSAGE",
+  INVITE_CREATED     = "INVITE_CREATED",
+  INVITE_REVOKED     = "INVITE_REVOKED",
+  CHANNEL_CREATED    = "CHANNEL_CREATED",
+  CHANNEL_UPDATED    = "CHANNEL_UPDATED",
+  CHANNEL_DELETED    = "CHANNEL_DELETED",
+  ROLE_CREATED       = "ROLE_CREATED",
+  ROLE_UPDATED       = "ROLE_UPDATED",
+  ROLE_DELETED       = "ROLE_DELETED",
+  ROLE_ASSIGNED      = "ROLE_ASSIGNED",
+  ROLE_REMOVED       = "ROLE_REMOVED",
+  COMMUNITY_UPDATED  = "COMMUNITY_UPDATED",
+  PERMISSIONS_UPDATED = "PERMISSIONS_UPDATED",
 }
 
 // ---------------------------------------------------------------------------

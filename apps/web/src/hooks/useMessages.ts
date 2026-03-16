@@ -9,6 +9,15 @@ import { wsClient } from "../lib/ws";
 import { ServerEvent } from "@constellia/shared";
 import { joinChannel } from "@constellia/api-client";
 
+export interface MessageAttachment {
+  id: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: number;
+  width: number | null;
+  height: number | null;
+}
+
 export interface Message {
   id: string;
   channel_id: string;
@@ -23,6 +32,7 @@ export interface Message {
     display_name: string | null;
     avatar_url: string | null;
   };
+  attachments: MessageAttachment[];
 }
 
 export function useMessages(channelId: string | null) {
@@ -68,6 +78,12 @@ export function useMessages(channelId: string | null) {
       setMessages((prev) => [...prev, message]);
     };
 
+    const handleUpdated = (payload: unknown) => {
+      const { message } = payload as { message: Message };
+      if (message.channel_id !== channelRef.current) return;
+      setMessages((prev) => prev.map((m) => m.id === message.id ? message : m));
+    };
+
     const handleDeleted = (payload: unknown) => {
       const { message_id, channel_id } = payload as { message_id: string; channel_id: string };
       if (channel_id !== channelRef.current) return;
@@ -75,10 +91,12 @@ export function useMessages(channelId: string | null) {
     };
 
     const unsubNew = wsClient.on(ServerEvent.MESSAGE_CREATED, handleNew);
+    const unsubUpd = wsClient.on(ServerEvent.MESSAGE_UPDATED, handleUpdated);
     const unsubDel = wsClient.on(ServerEvent.MESSAGE_DELETED, handleDeleted);
 
     return () => {
       unsubNew();
+      unsubUpd();
       unsubDel();
     };
   }, [channelId, load]);
@@ -87,9 +105,17 @@ export function useMessages(channelId: string | null) {
     if (oldestId) void load(oldestId);
   };
 
-  const sendMessage = async (content: string): Promise<void> => {
+  const sendMessage = async (content: string, attachmentIds?: string[]): Promise<void> => {
     if (!channelId) return;
-    await api.post(`/api/v1/channels/${channelId}/messages`, { content });
+    await api.post(`/api/v1/channels/${channelId}/messages`, {
+      content,
+      ...(attachmentIds?.length ? { attachment_ids: attachmentIds } : {}),
+    });
+  };
+
+  const editMessage = async (messageId: string, content: string): Promise<void> => {
+    if (!channelId) return;
+    await api.patch(`/api/v1/channels/${channelId}/messages/${messageId}`, { content });
   };
 
   const deleteMessage = async (messageId: string): Promise<void> => {
@@ -97,5 +123,5 @@ export function useMessages(channelId: string | null) {
     await api.delete(`/api/v1/channels/${channelId}/messages/${messageId}`);
   };
 
-  return { messages, loading, hasMore, loadMore, sendMessage, deleteMessage };
+  return { messages, loading, hasMore, loadMore, sendMessage, editMessage, deleteMessage };
 }
