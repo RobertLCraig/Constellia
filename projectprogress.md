@@ -96,19 +96,25 @@
 
 ## Phase 2 — UX, Stability & Moderation
 
-- [ ] Improved Community/channel management UI
-- [ ] Drag-and-drop reordering
+- [x] Improved Community/channel management UI
+  - Notes: CreateCommunityModal, CommunitySettingsModal, CreateChannelModal, AccountPanel. CommunitySidebar + ChannelSidebar wired up. "+" create buttons, ⚙️ settings modal (owner only).
+- [x] Drag-and-drop channel reordering
+  - Notes: HTML5 native drag events on channel list items. Optimistic reorder in state; persists via PATCH /communities/:id/channels/reorder on drop.
 - [x] Invite link expiry, max uses, revocation
   - Notes: `Invite` table (code, max_uses, use_count, expires_at, revoked). POST/GET/DELETE /:id/invites (owner). POST /invites/:code/join with expiry+max-uses+ban checks, atomic use_count increment.
 - [x] Basic kick/ban + moderation logs
   - Notes: `ModerationLog` table, `CommunityMember.banned` fields. Kick (soft-delete member), Ban (upsert with banned=true, pre-emptive ban supported), Unban. GET /:id/moderation/log (owner). Publishes MEMBER_LEFT on kick/ban.
 - [x] Language selector; en-US.json
-- [ ] RTL smoke test
-- [ ] Data export download UI (needs storage/CDN endpoint)
+- [x] RTL smoke test
+  - Notes: AppContext.setLocale sets html[dir]=rtl for ar/he/fa/ur/ps; applies on init. global.css has [dir="rtl"] overrides for sidebar order, flex direction, panel slide direction.
+- [x] Data export download UI
+  - Notes: AccountPanel shows export job list with status + Download link. GET /account/export lists jobs; GET /account/export/:token/download streams JSON file. Download token only exposed when complete + not expired.
 - [x] Email verification flow
-  - Notes: POST /auth/email/send-verification (authenticated), GET /auth/email/verify?token= — Redis 24h token, marks email_verified=true. Template: email-verification.html.
-- [ ] Desktop OS notification wiring
-- [ ] Mobile push notifications (FCM/APNs)
+  - Notes: POST /auth/email/send-verification (authenticated), GET /auth/email/verify?token= — Redis 24h token, marks email_verified=true. Template: email-verification.html. AccountPanel shows verification status + send button.
+- [x] Desktop OS notification wiring
+  - Notes: Electron Notification API via IPC (show-notification handler in main.ts). Preload exposes showNotification(). useDesktopNotifications hook: on MESSAGE_CREATED WS event while window hidden → calls constelliaDesktop.showNotification or falls back to Web Notifications API.
+- [x] Mobile push notifications (Expo → FCM/APNs)
+  - Notes: PushToken model (user_id, platform, token). PUT/DELETE /account/push-token. push.ts BullMQ worker sends via Expo push API (batched 100). main.ts worker fans out PUSH_SEND jobs on MESSAGE_CREATED. Mobile: notifications.ts requests permissions + registers Expo token on login.
 - [x] Channel descriptions, visibility toggles
   - Notes: `Channel.description` (String?), `Channel.visible` (Boolean, default true). Non-owners only see visible=true channels in list. PATCH /channels/:id accepts description+visible.
 - [x] Prometheus /metrics full implementation
