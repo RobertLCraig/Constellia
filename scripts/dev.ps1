@@ -18,10 +18,9 @@
 
 .PARAMETER Reset
     WARNING: Stops containers AND deletes all Docker volumes (wipes the database).
-    Used to start completely fresh.
 
 .PARAMETER Logs
-    Tail logs from all services after starting (equivalent to docker compose logs -f).
+    Tail logs from all services after starting.
 
 .EXAMPLE
     .\scripts\dev.ps1                   # Normal start / resume
@@ -30,6 +29,7 @@
     .\scripts\dev.ps1 -Clean -Rebuild   # Full clean rebuild
     .\scripts\dev.ps1 -Down             # Stop containers
     .\scripts\dev.ps1 -Reset            # Wipe database and restart fresh
+    .\scripts\dev.ps1 -Logs             # Start and tail logs
 #>
 
 param(
@@ -43,53 +43,48 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$Compose = "docker compose -f docker-compose.dev.yml"
-$Root    = Split-Path $PSScriptRoot -Parent
+$ComposeFile = "docker-compose.dev.yml"
+$Root = Split-Path $PSScriptRoot -Parent
 
-function Write-Step  { param($msg) Write-Host "`n  → $msg" -ForegroundColor Cyan }
-function Write-Ok    { param($msg) Write-Host "  ✓ $msg" -ForegroundColor Green }
-function Write-Warn  { param($msg) Write-Host "  ! $msg" -ForegroundColor Yellow }
-function Write-Fatal { param($msg) Write-Host "`n  ✗ $msg`n" -ForegroundColor Red; exit 1 }
+function Write-Step  { param($msg) Write-Host "" ; Write-Host "  --> $msg" -ForegroundColor Cyan }
+function Write-Ok    { param($msg) Write-Host "  OK  $msg" -ForegroundColor Green }
+function Write-Warn  { param($msg) Write-Host "  !   $msg" -ForegroundColor Yellow }
+function Write-Fatal { param($msg) Write-Host "" ; Write-Host "  ERR $msg" -ForegroundColor Red ; exit 1 }
+function Write-Sep   { Write-Host "  +--------------------------------------------------+" -ForegroundColor Green }
+function Write-Row   { param($msg) Write-Host "  |  $msg" -ForegroundColor Green }
 
 Push-Location $Root
 
-# ─── Ensure Docker is running ────────────────────────────────────────────────
+# --- Check Docker is running -------------------------------------------------
 Write-Step "Checking Docker..."
-try {
-    $null = docker info 2>&1
-    if ($LASTEXITCODE -ne 0) { throw }
-    Write-Ok "Docker is running."
-} catch {
+$dockerCheck = docker info 2>&1
+if ($LASTEXITCODE -ne 0) {
     Write-Warn "Docker Desktop is not running. Waiting up to 60 seconds..."
     $waited = 0
+    $dockerReady = $false
     while ($waited -lt 60) {
         Start-Sleep -Seconds 5
         $waited += 5
-        try {
-            $null = docker info 2>&1
-            if ($LASTEXITCODE -eq 0) { break }
-        } catch {}
-        Write-Host "  ... ($waited s)" -ForegroundColor DarkGray
+        $dockerCheck = docker info 2>&1
+        if ($LASTEXITCODE -eq 0) { $dockerReady = $true; break }
+        Write-Host "  ... ${waited}s" -ForegroundColor DarkGray
     }
-    try {
-        $null = docker info 2>&1
-        if ($LASTEXITCODE -ne 0) { throw }
-        Write-Ok "Docker is now running."
-    } catch {
-        Write-Fatal "Docker Desktop did not start in time. Please launch it manually and retry."
+    if (-not $dockerReady) {
+        Write-Fatal "Docker did not start in time. Please launch Docker Desktop and retry."
     }
 }
+Write-Ok "Docker is running."
 
-# ─── --down ──────────────────────────────────────────────────────────────────
+# --- --down ------------------------------------------------------------------
 if ($Down) {
     Write-Step "Stopping containers..."
-    Invoke-Expression "$Compose down"
+    docker compose -f $ComposeFile down
     Write-Ok "Containers stopped. Database volumes preserved."
     Pop-Location
     exit 0
 }
 
-# ─── --reset ─────────────────────────────────────────────────────────────────
+# --- --reset -----------------------------------------------------------------
 if ($Reset) {
     Write-Warn "RESET: This will DELETE all database data and uploaded files."
     $confirm = Read-Host "  Type 'yes' to confirm"
@@ -99,24 +94,23 @@ if ($Reset) {
         exit 0
     }
     Write-Step "Removing containers and volumes..."
-    Invoke-Expression "$Compose down -v"
+    docker compose -f $ComposeFile down -v
     Write-Ok "All containers and volumes removed."
-    $Rebuild = $true   # Force rebuild after reset
+    $Rebuild = $true
 }
 
-# ─── --clean: clear build caches ─────────────────────────────────────────────
+# --- --clean -----------------------------------------------------------------
 if ($Clean) {
     Write-Step "Clearing build caches..."
 
-    # Vite dev cache
-    $viteCacheDir = Join-Path $Root "apps/web/node_modules/.vite"
+    $viteCacheDir = Join-Path $Root "apps\web\node_modules\.vite"
     if (Test-Path $viteCacheDir) {
         Remove-Item -Recurse -Force $viteCacheDir
         Write-Ok "Removed apps/web/node_modules/.vite"
     }
 
-    # TypeScript incremental build info files
-    $tsBuildInfos = Get-ChildItem -Path $Root -Filter "*.tsbuildinfo" -Recurse -ErrorAction SilentlyContinue
+    $tsBuildInfos = Get-ChildItem -Path $Root -Filter "*.tsbuildinfo" -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch "node_modules" }
     foreach ($f in $tsBuildInfos) {
         Remove-Item -Force $f.FullName
     }
@@ -124,82 +118,77 @@ if ($Clean) {
         Write-Ok "Removed $($tsBuildInfos.Count) .tsbuildinfo file(s)"
     }
 
-    # Dangling Docker images (untagged layers from previous builds)
     $dangling = docker images -q --filter "dangling=true" 2>$null
     if ($dangling) {
         docker image prune -f | Out-Null
         Write-Ok "Pruned dangling Docker images"
     }
 
-    # Force rebuild after clean
     $Rebuild = $true
 }
 
-# ─── Detect first-time run (no postgres volume yet) ──────────────────────────
-$volumeCheck = docker volume ls --format "{{.Name}}" 2>$null | Select-String "constellia_postgres_data"
-$firstRun = -not $volumeCheck
+# --- Detect first-time run ---------------------------------------------------
+$volumeList = docker volume ls --format "{{.Name}}" 2>$null
+$firstRun = ($volumeList -notmatch "constellia_postgres_data")
 
 if ($firstRun) {
     Write-Host ""
-    Write-Host "  ╔══════════════════════════════════════════════════════╗" -ForegroundColor Magenta
-    Write-Host "  ║         First-time Constellia setup detected          ║" -ForegroundColor Magenta
-    Write-Host "  ║  Database will be created and seeded automatically.   ║" -ForegroundColor Magenta
-    Write-Host "  ╚══════════════════════════════════════════════════════╝" -ForegroundColor Magenta
+    Write-Host "  First-time setup detected -- database will be created and seeded." -ForegroundColor Magenta
     $Rebuild = $true
 }
 
-# ─── Start stack ─────────────────────────────────────────────────────────────
+# --- Start stack -------------------------------------------------------------
 Write-Step "Starting Constellia dev stack..."
 
-$upFlags = if ($Rebuild) { "--build" } else { "" }
-$upCmd   = "$Compose up -d $upFlags".Trim()
-
-Write-Host "  Running: $upCmd" -ForegroundColor DarkGray
-Invoke-Expression $upCmd
-
-if ($LASTEXITCODE -ne 0) {
-    Write-Fatal "docker compose up failed. Check the output above for errors."
+if ($Rebuild) {
+    Write-Host "  Running: docker compose -f $ComposeFile up -d --build" -ForegroundColor DarkGray
+    docker compose -f $ComposeFile up -d --build
+} else {
+    Write-Host "  Running: docker compose -f $ComposeFile up -d" -ForegroundColor DarkGray
+    docker compose -f $ComposeFile up -d
 }
 
-# ─── Wait for server health ───────────────────────────────────────────────────
+if ($LASTEXITCODE -ne 0) {
+    Write-Fatal "docker compose up failed. Run with -Logs or check: docker compose -f $ComposeFile logs"
+}
+
+# --- Health check ------------------------------------------------------------
 Write-Step "Waiting for server to be ready..."
 $healthUrl = "http://localhost:3000/health"
 $ready = $false
-for ($i = 0; $i -lt 30; $i++) {
+for ($i = 1; $i -le 30; $i++) {
     Start-Sleep -Seconds 2
+    $elapsed = $i * 2
     try {
         $resp = Invoke-WebRequest -Uri $healthUrl -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
-        if ($resp.StatusCode -eq 200) {
-            $ready = $true
-            break
-        }
+        if ($resp.StatusCode -eq 200) { $ready = $true; break }
     } catch {}
-    Write-Host "  ... ($([int]($i * 2 + 2)) s)" -ForegroundColor DarkGray
+    Write-Host "  ... ${elapsed}s" -ForegroundColor DarkGray
 }
 
 Write-Host ""
 if ($ready) {
-    Write-Host "  ╔══════════════════════════════════════════════════════╗" -ForegroundColor Green
-    Write-Host "  ║                Constellia is running!                 ║" -ForegroundColor Green
-    Write-Host "  ╠══════════════════════════════════════════════════════╣" -ForegroundColor Green
-    Write-Host "  ║  Web client  →  http://localhost:5173                 ║" -ForegroundColor Green
-    Write-Host "  ║  API server  →  http://localhost:3000                 ║" -ForegroundColor Green
-    Write-Host "  ║  Health      →  http://localhost:3000/health          ║" -ForegroundColor Green
+    Write-Sep
+    Write-Row "Constellia is running!"
+    Write-Sep
+    Write-Row "Web client  -->  http://localhost:5173"
+    Write-Row "API server  -->  http://localhost:3000"
+    Write-Row "Health      -->  http://localhost:3000/health"
     if ($firstRun) {
-        Write-Host "  ╠══════════════════════════════════════════════════════╣" -ForegroundColor Green
-        Write-Host "  ║  Default login:  admin@enhanceify.co.uk              ║" -ForegroundColor Green
-        Write-Host "  ║  Password:       dev-password-change-in-production   ║" -ForegroundColor Green
+        Write-Sep
+        Write-Row "Default login:  admin@enhanceify.co.uk"
+        Write-Row "Password:       dev-password-change-in-production"
     }
-    Write-Host "  ╚══════════════════════════════════════════════════════╝" -ForegroundColor Green
+    Write-Sep
 } else {
-    Write-Warn "Server did not respond to health check within 60 seconds."
-    Write-Host "  Check logs with: $Compose logs server" -ForegroundColor DarkGray
+    Write-Warn "Server did not respond within 60 seconds."
+    Write-Host "  Check logs: docker compose -f $ComposeFile logs server" -ForegroundColor DarkGray
 }
 
-# ─── Tail logs if requested ───────────────────────────────────────────────────
+# --- Tail logs ---------------------------------------------------------------
 if ($Logs) {
     Write-Step "Tailing logs (Ctrl+C to stop)..."
-    Invoke-Expression "$Compose logs -f"
+    docker compose -f $ComposeFile logs -f
 }
 
 Pop-Location
