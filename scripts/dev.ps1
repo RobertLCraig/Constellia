@@ -109,8 +109,8 @@ if ($Clean) {
         Write-Ok "Removed apps/web/node_modules/.vite"
     }
 
-    $tsBuildInfos = Get-ChildItem -Path $Root -Filter "*.tsbuildinfo" -Recurse -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notmatch "node_modules" }
+    $tsBuildInfos = @(Get-ChildItem -Path $Root -Filter "*.tsbuildinfo" -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch "node_modules" })
     foreach ($f in $tsBuildInfos) {
         Remove-Item -Force $f.FullName
     }
