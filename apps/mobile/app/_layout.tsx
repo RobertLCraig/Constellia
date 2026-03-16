@@ -7,13 +7,25 @@ import { useEffect, useState } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { View, ActivityIndicator } from "react-native";
-import { initApiClient, getAccessToken, getServerUrl } from "../src/lib/api";
+import { initApiClient, getAccessToken, api } from "../src/lib/api";
+import { registerPushToken } from "../src/lib/notifications";
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    initApiClient().then(() => setReady(true)).catch(() => setReady(true));
+    initApiClient()
+      .then(async () => {
+        // If user is already logged in, register push token immediately
+        if (getAccessToken()) {
+          const client = api();
+          await registerPushToken((path, body) =>
+            client.put(path, body as Record<string, unknown>),
+          ).catch(() => { });
+        }
+      })
+      .catch(() => { })
+      .finally(() => setReady(true));
   }, []);
 
   if (!ready) {

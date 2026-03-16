@@ -52,6 +52,7 @@ model User {
   messages        Message[]
   data_exports    DataExportJob[]
   content_reports ContentReport[]
+  push_tokens     PushToken[]
   preferences     UserPreferences?
   user_keys       UserKey[]
   key_bundles     KeyBundle[]
@@ -329,6 +330,26 @@ model DataExportJob {
   user User @relation(fields: [user_id], references: [id])
 
   @@map("data_export_jobs")
+}
+
+// =============================================================================
+// PUSH TOKENS — Phase 2 (mobile push notifications)
+// =============================================================================
+
+model PushToken {
+  id         String  @id @default(uuid()) @db.Uuid
+  user_id    String  @db.Uuid
+  platform   String  // expo | fcm | apns
+  token      String  // PII: GDPR Article 4(1) — device push token
+  device_id  String? // Optional device identifier // PII: GDPR Article 4(1)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@unique([user_id, token])
+  @@map("push_tokens")
 }
 
 // =============================================================================

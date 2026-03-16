@@ -87,10 +87,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setActiveCommunity = (id: string) => dispatch({ type: "SET_COMMUNITY", id });
   const setActiveChannel = (id: string | null) => dispatch({ type: "SET_CHANNEL", id });
+  const RTL_LOCALES = new Set(["ar", "he", "fa", "ur", "ps"]);
+
   const setLocale = (locale: string) => {
     localStorage.setItem("constellia_locale", locale);
     dispatch({ type: "SET_LOCALE", locale });
+    // Update html[dir] and html[lang] for RTL/LTR layout
+    const lang = locale.split("-")[0] ?? locale;
+    document.documentElement.lang = locale;
+    document.documentElement.dir = RTL_LOCALES.has(lang) ? "rtl" : "ltr";
   };
+
+  // Apply direction on initial load
+  useEffect(() => {
+    const lang = state.locale.split("-")[0] ?? state.locale;
+    document.documentElement.lang = state.locale;
+    document.documentElement.dir = RTL_LOCALES.has(lang) ? "rtl" : "ltr";
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <AppContext.Provider value={{ state, login, logout, setActiveCommunity, setActiveChannel, setLocale }}>

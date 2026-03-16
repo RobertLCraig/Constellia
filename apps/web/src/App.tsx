@@ -5,10 +5,13 @@ import { RegisterPage } from "./pages/Register";
 import { CommunitySidebar } from "./components/CommunitySidebar";
 import { ChannelSidebar } from "./components/ChannelSidebar";
 import { MessageArea } from "./components/MessageArea";
+import { useDesktopNotifications } from "./hooks/useDesktopNotifications";
 
 function AppShell() {
   const { state } = useApp();
   const { activeChannelId } = state;
+
+  useDesktopNotifications();
 
   return (
     <>

@@ -38,6 +38,7 @@ import passwordResetRoute from "./routes/auth/password-reset.js";
 import mfaRoutes from "./routes/auth/mfa.js";
 import sessionsRoute from "./routes/account/sessions.js";
 import exportRoute from "./routes/account/export.js";
+import pushTokenRoute from "./routes/account/push-token.js";
 import deleteAccountRoute from "./routes/account/delete.js";
 import communityRoutes from "./routes/communities/index.js";
 import { inviteRoutes, inviteJoinRoute } from "./routes/communities/invites.js";
@@ -53,6 +54,7 @@ import { redisSub, redisPub } from "./lib/redis.js";
 import { startMainWorker } from "./workers/main.js";
 import { startEmailWorker } from "./workers/email.js";
 import { startExportWorker } from "./workers/export.js";
+import { startPushWorker } from "./workers/push.js";
 
 const APP_VERSION = process.env["npm_package_version"] ?? "0.1.0";
 
@@ -129,6 +131,7 @@ async function bootstrap(): Promise<void> {
         async (accountRouter) => {
           await accountRouter.register(sessionsRoute);
           await accountRouter.register(exportRoute);
+          await accountRouter.register(pushTokenRoute);
           await accountRouter.register(deleteAccountRoute);
         },
         { prefix: "/account" },
@@ -190,6 +193,7 @@ async function bootstrap(): Promise<void> {
     startMainWorker();
     startEmailWorker();
     startExportWorker();
+    startPushWorker();
     logger.info({ event: "workers.started" }, "BullMQ workers started");
   }
 

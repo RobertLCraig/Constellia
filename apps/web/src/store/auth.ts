@@ -10,6 +10,7 @@ export interface AuthUser {
   username: string;
   display_name: string | null;
   avatar_url: string | null;
+  email_verified?: boolean;
   locale: string;
   timezone: string;
 }

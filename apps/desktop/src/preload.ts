@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld("constelliaDesktop", {
   submitServerUrl: (url: string): void => {
     ipcRenderer.send("server-url-submitted", url);
   },
+  showNotification: (title: string, body: string): Promise<void> =>
+    ipcRenderer.invoke("show-notification", title, body) as Promise<void>,
 });
 
 // Type declaration for the renderer (not imported at runtime)
@@ -22,6 +24,7 @@ declare global {
       getAppVersion: () => Promise<string>;
       platform: string;
       submitServerUrl: (url: string) => void;
+      showNotification: (title: string, body: string) => Promise<void>;
     };
   }
 }

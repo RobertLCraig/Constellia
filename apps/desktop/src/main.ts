@@ -9,7 +9,7 @@
  * 5. Security: contextIsolation=true, nodeIntegration=false, CSP headers
  */
 
-import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage } from "electron";
+import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, Notification } from "electron";
 import path from "node:path";
 import fs from "node:fs";
 import { autoUpdater } from "electron-updater";
@@ -158,3 +158,14 @@ if (!gotLock) {
 
 // IPC — allow renderer to request app version
 ipcMain.handle("get-app-version", () => app.getVersion());
+
+// IPC — OS notifications from renderer
+ipcMain.handle("show-notification", (_event, title: string, body: string) => {
+  if (!Notification.isSupported()) return;
+  const notification = new Notification({ title, body, silent: false });
+  notification.on("click", () => {
+    mainWindow?.show();
+    mainWindow?.focus();
+  });
+  notification.show();
+});
