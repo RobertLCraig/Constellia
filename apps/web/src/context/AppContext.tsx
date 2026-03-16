@@ -18,6 +18,7 @@ export interface AppState {
   activeChannelName: string | null;
   activeChannelType: string | null;
   locale: string;
+  dmView: boolean;
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────────
@@ -27,7 +28,8 @@ type Action =
   | { type: "LOGOUT" }
   | { type: "SET_COMMUNITY"; id: string }
   | { type: "SET_CHANNEL"; id: string | null; name?: string; channelType?: string }
-  | { type: "SET_LOCALE"; locale: string };
+  | { type: "SET_LOCALE"; locale: string }
+  | { type: "SET_DM_VIEW"; dmView: boolean };
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -59,6 +61,8 @@ function reducer(state: AppState, action: Action): AppState {
       };
     case "SET_LOCALE":
       return { ...state, locale: action.locale };
+    case "SET_DM_VIEW":
+      return { ...state, dmView: action.dmView };
     default:
       return state;
   }
@@ -73,6 +77,7 @@ interface AppContextValue {
   setActiveCommunity: (id: string) => void;
   setActiveChannel: (id: string | null, name?: string, channelType?: string) => void;
   setLocale: (locale: string) => void;
+  setDmView: (dmView: boolean) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -87,6 +92,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     activeChannelName: null,
     activeChannelType: null,
     locale: localStorage.getItem("constellia_locale") ?? "en-GB",
+    dmView: false,
   });
 
   // Restore WS connection on page load if already logged in
@@ -107,7 +113,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "LOGOUT" });
   };
 
-  const setActiveCommunity = (id: string) => dispatch({ type: "SET_COMMUNITY", id });
+  const setActiveCommunity = (id: string) => {
+    dispatch({ type: "SET_DM_VIEW", dmView: false });
+    dispatch({ type: "SET_COMMUNITY", id });
+  };
+  const setDmView = (dmView: boolean) => dispatch({ type: "SET_DM_VIEW", dmView });
   const setActiveChannel = (id: string | null, name?: string, channelType?: string) =>
     dispatch({ type: "SET_CHANNEL", id, name, channelType });
   const RTL_LOCALES = new Set(["ar", "he", "fa", "ur", "ps"]);
@@ -129,7 +139,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <AppContext.Provider value={{ state, login, logout, setActiveCommunity, setActiveChannel, setLocale }}>
+    <AppContext.Provider value={{ state, login, logout, setActiveCommunity, setActiveChannel, setLocale, setDmView }}>
       {children}
     </AppContext.Provider>
   );

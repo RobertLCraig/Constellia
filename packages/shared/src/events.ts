@@ -41,6 +41,7 @@ export enum ServerEvent {
   VOICE_USER_LEFT = "VOICE_USER_LEFT",
   VOICE_SIGNAL = "VOICE_SIGNAL",
   VOICE_STATE = "VOICE_STATE",     // full state snapshot on join
+  DIRECT_MESSAGE_CREATED = "DIRECT_MESSAGE_CREATED",
 }
 
 // ---------------------------------------------------------------------------
@@ -94,6 +95,31 @@ export enum ChannelPermission {
   MANAGE_MESSAGES = "MANAGE_MESSAGES", // Edit/delete any message
   MANAGE_CHANNEL = "MANAGE_CHANNEL",   // Edit channel settings
   ATTACH_FILES = "ATTACH_FILES",       // Phase 5: file uploads
+  MANAGE_ROLES = "MANAGE_ROLES",       // Phase 7: assign/remove custom roles
+  VIEW_AUDIT_LOG = "VIEW_AUDIT_LOG",   // Phase 7: view audit log
+  MANAGE_MEMBERS = "MANAGE_MEMBERS",   // Phase 7: kick/ban/unban
+}
+
+// ---------------------------------------------------------------------------
+// Audit log action types (Phase 7)
+// ---------------------------------------------------------------------------
+export enum AuditAction {
+  KICK_MEMBER        = "KICK_MEMBER",
+  BAN_MEMBER         = "BAN_MEMBER",
+  UNBAN_MEMBER       = "UNBAN_MEMBER",
+  DELETE_MESSAGE     = "DELETE_MESSAGE",
+  INVITE_CREATED     = "INVITE_CREATED",
+  INVITE_REVOKED     = "INVITE_REVOKED",
+  CHANNEL_CREATED    = "CHANNEL_CREATED",
+  CHANNEL_UPDATED    = "CHANNEL_UPDATED",
+  CHANNEL_DELETED    = "CHANNEL_DELETED",
+  ROLE_CREATED       = "ROLE_CREATED",
+  ROLE_UPDATED       = "ROLE_UPDATED",
+  ROLE_DELETED       = "ROLE_DELETED",
+  ROLE_ASSIGNED      = "ROLE_ASSIGNED",
+  ROLE_REMOVED       = "ROLE_REMOVED",
+  COMMUNITY_UPDATED  = "COMMUNITY_UPDATED",
+  PERMISSIONS_UPDATED = "PERMISSIONS_UPDATED",
 }
 
 // ---------------------------------------------------------------------------

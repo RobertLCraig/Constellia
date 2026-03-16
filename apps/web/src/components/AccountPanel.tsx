@@ -4,9 +4,11 @@
  * Shows: user info, data export, email verification status, sign out.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api, type ApiResponse } from "../lib/api";
 import { useApp, useCurrentUser } from "../context/AppContext";
+import { exportKeyBackup, importKeyBackup } from "../lib/keyBackup";
+import { hasKeyBundle } from "../lib/e2e";
 
 interface ExportJob {
   id: string;
@@ -32,13 +34,62 @@ export function AccountPanel({ open, onClose }: Props) {
   const [sendingVerify, setSendingVerify] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState("");
 
+  // E2E key backup state
+  const [hasKeys, setHasKeys] = useState(false);
+  const [backupPassphrase, setBackupPassphrase] = useState("");
+  const [backupMsg, setBackupMsg] = useState("");
+  const [importPassphrase, setImportPassphrase] = useState("");
+  const [importMsg, setImportMsg] = useState("");
+  const [importBusy, setImportBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     if (!open) return;
     api
       .get<ApiResponse<{ export_jobs: ExportJob[] }>>("/api/v1/account/export")
       .then((res) => setExportJobs(res.data.export_jobs))
       .catch(() => { });
+    void hasKeyBundle().then(setHasKeys);
   }, [open]);
+
+  const handleExportKeys = async () => {
+    if (!backupPassphrase) { setBackupMsg("Enter a passphrase first."); return; }
+    setBackupMsg("");
+    try {
+      const json = await exportKeyBackup(backupPassphrase);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `constellia-e2e-keys-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setBackupMsg("Keys exported. Store this file safely — it contains your encryption keys.");
+      setBackupPassphrase("");
+    } catch (err) {
+      setBackupMsg(err instanceof Error ? err.message : "Export failed.");
+    }
+  };
+
+  const handleImportKeys = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!importPassphrase) { setImportMsg("Enter the passphrase used when the backup was created."); return; }
+    setImportBusy(true);
+    setImportMsg("");
+    try {
+      const text = await file.text();
+      await importKeyBackup(text, importPassphrase);
+      setImportMsg("Keys restored successfully. Your E2E sessions are now available on this device.");
+      setImportPassphrase("");
+      void hasKeyBundle().then(setHasKeys);
+    } catch (err) {
+      setImportMsg(err instanceof Error ? err.message : "Import failed.");
+    } finally {
+      setImportBusy(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   const requestExport = async () => {
     setRequesting(true);
@@ -209,6 +260,87 @@ export function AccountPanel({ open, onClose }: Props) {
                   </li>
                 ))}
               </ul>
+            )}
+          </section>
+
+          {/* E2E key backup */}
+          <section className="panel-section panel-section--bordered">
+            <h3 className="panel-section-title">Encryption Keys</h3>
+            {!hasKeys ? (
+              <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
+                No E2E keys found on this device.
+              </p>
+            ) : (
+              <>
+                <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBlockEnd: "0.75rem" }}>
+                  Back up your encryption keys to restore them on a new device.
+                </p>
+                <div style={{ display: "flex", gap: "0.5rem", marginBlockEnd: "0.5rem" }}>
+                  <input
+                    className="input"
+                    type="password"
+                    placeholder="Backup passphrase"
+                    value={backupPassphrase}
+                    onChange={(e) => setBackupPassphrase(e.target.value)}
+                    style={{ flex: 1 }}
+                    aria-label="Backup passphrase"
+                  />
+                  <button
+                    className="btn btn-primary"
+                    style={{ width: "auto" }}
+                    onClick={() => void handleExportKeys()}
+                    disabled={!backupPassphrase}
+                  >
+                    Export
+                  </button>
+                </div>
+              </>
+            )}
+
+            <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", marginBlockStart: "0.75rem", marginBlockEnd: "0.5rem" }}>
+              Restore keys from a backup file:
+            </p>
+            <div style={{ display: "flex", gap: "0.5rem", marginBlockEnd: "0.5rem" }}>
+              <input
+                className="input"
+                type="password"
+                placeholder="Backup passphrase"
+                value={importPassphrase}
+                onChange={(e) => setImportPassphrase(e.target.value)}
+                style={{ flex: 1 }}
+                aria-label="Restore passphrase"
+              />
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              style={{ display: "none" }}
+              aria-label="Select backup file"
+              onChange={(e) => void handleImportKeys(e)}
+            />
+            <button
+              className="btn btn-ghost"
+              style={{ width: "auto" }}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importBusy || !importPassphrase}
+            >
+              {importBusy ? "Restoring…" : "Select Backup File…"}
+            </button>
+
+            {(backupMsg || importMsg) && (
+              <p
+                role="status"
+                style={{
+                  fontSize: "0.8125rem",
+                  marginBlockStart: "0.5rem",
+                  color: (backupMsg || importMsg).includes("failed") || (backupMsg || importMsg).includes("wrong")
+                    ? "var(--color-danger)"
+                    : "var(--color-text-muted)",
+                }}
+              >
+                {backupMsg || importMsg}
+              </p>
             )}
           </section>
 

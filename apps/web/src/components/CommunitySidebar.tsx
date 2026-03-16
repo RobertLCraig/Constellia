@@ -3,6 +3,7 @@ import { api, type ApiResponse } from "../lib/api";
 import { useApp, useCurrentUser } from "../context/AppContext";
 import { CreateCommunityModal } from "./CreateCommunityModal";
 import { AccountPanel } from "./AccountPanel";
+import { generateAndUploadKeyBundle, replenishOneTimePrekeys } from "../lib/e2e";
 
 interface Community {
   id: string;
@@ -13,7 +14,7 @@ interface Community {
 }
 
 export function CommunitySidebar() {
-  const { state, setActiveCommunity } = useApp();
+  const { state, setActiveCommunity, setDmView } = useApp();
   const user = useCurrentUser();
   const [communities, setCommunities] = useState<Community[]>([]);
   const [showCreate, setShowCreate] = useState(false);
@@ -25,6 +26,8 @@ export function CommunitySidebar() {
       .get<ApiResponse<{ communities: Community[] }>>("/api/v1/communities")
       .then((res) => setCommunities(res.data.communities))
       .catch(() => { });
+    // Ensure E2E keys are initialised and OTPKs are replenished
+    void generateAndUploadKeyBundle().then(() => replenishOneTimePrekeys());
   }, [state.auth.accessToken]);
 
   const initials = (name: string) =>
@@ -55,6 +58,18 @@ export function CommunitySidebar() {
             {initials(c.name)}
           </button>
         ))}
+
+        {/* Direct messages */}
+        <div style={{ width: "2rem", height: "1px", background: "var(--color-border)", margin: "0.25rem auto" }} role="separator" />
+        <button
+          className="community-icon community-icon--dm"
+          aria-label="Direct messages"
+          aria-current={state.dmView ? "page" : undefined}
+          title="Direct messages"
+          onClick={() => setDmView(true)}
+        >
+          💬
+        </button>
 
         {/* Divider + create button */}
         <div style={{ width: "2rem", height: "1px", background: "var(--color-border)", margin: "0.25rem auto" }} role="separator" />

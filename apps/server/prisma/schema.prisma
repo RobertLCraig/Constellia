@@ -56,8 +56,12 @@ model User {
   oauth_accounts  OAuthAccount[]
   preferences     UserPreferences?
   user_keys       UserKey[]
+  one_time_prekeys OneTimePreKey[]
   key_bundles     KeyBundle[]
   attachments     Attachment[]
+  conversations_as_a  Conversation[] @relation("ConversationUserA")
+  conversations_as_b  Conversation[] @relation("ConversationUserB")
+  direct_messages_sent DirectMessage[]
 
   @@map("users")
 }
@@ -124,6 +128,8 @@ model Community {
   channels Channel[]
   categories Category[]
   invites  Invite[]
+  roles    CommunityRole[]
+  audit_logs AuditLog[]
 
   @@map("communities")
 }
@@ -342,20 +348,41 @@ model Attachment {
 // The server NEVER stores private keys.
 // =============================================================================
 
+// Singleton keys: identity, signing, signed_prekey (one per user+device+type).
 model UserKey {
   id          String    @id @default(uuid()) @db.Uuid
   user_id     String    @db.Uuid
   device_id   String    // PII: GDPR Article 4(1) — device identifier
-  key_type    String    // identity | signed_prekey | one_time_prekey
+  key_type    String    // identity | signing | signed_prekey
   public_key  String    // Base64-encoded public key
-  key_id      Int?      // For signed_prekey and one_time_prekey rotation
+  key_id      String?   // UUID of this key version (for SPK rotation tracking)
+  signature   String?   // Ed25519 signature (for signed_prekey)
 
   created_at  DateTime  @default(now())
   revoked_at  DateTime?
 
   user User @relation(fields: [user_id], references: [id])
 
+  @@unique([user_id, device_id, key_type], name: "user_id_device_id_key_type")
   @@map("user_keys")
+}
+
+// One-time prekeys (OTPKs) — each consumed exactly once during X3DH.
+model OneTimePreKey {
+  id         String    @id @default(uuid()) @db.Uuid
+  user_id    String    @db.Uuid
+  device_id  String
+  key_id     String    // Client-generated UUID (stored by client to look up private key)
+  public_key String    // Base64 X25519 public key
+
+  created_at  DateTime  @default(now())
+  consumed_at DateTime?
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@unique([user_id, key_id])
+  @@index([user_id, consumed_at])
+  @@map("one_time_prekeys")
 }
 
 // =============================================================================
@@ -457,4 +484,128 @@ model ContentReport {
   message  Message  @relation(fields: [message_id], references: [id])
 
   @@map("content_reports")
+}
+
+// =============================================================================
+// DIRECT MESSAGES — Phase 6 (E2E encrypted DMs)
+// =============================================================================
+
+model Conversation {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_a_id  String   @db.Uuid // PII: GDPR Article 4(1) — lexicographically smaller user_id
+  user_b_id  String   @db.Uuid // PII: GDPR Article 4(1)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user_a   User            @relation("ConversationUserA", fields: [user_a_id], references: [id])
+  user_b   User            @relation("ConversationUserB", fields: [user_b_id], references: [id])
+  messages DirectMessage[]
+
+  @@unique([user_a_id, user_b_id])
+  @@map("conversations")
+}
+
+model DirectMessage {
+  id              String   @id @default(uuid()) @db.Uuid
+  conversation_id String   @db.Uuid
+  sender_id       String   @db.Uuid // PII: GDPR Article 4(1)
+  // Encrypted payload — server NEVER decrypts this
+  ciphertext      String   // Base64 AES-256-GCM ciphertext
+  iv              String   // Base64 GCM IV (12 bytes)
+  // X3DH header — only present in first message of a session
+  x3dh_header     Json?    // { senderIdentityKey, senderSigningKey, ephemeralKey, usedOtpkId, usedSpkId }
+  // Double Ratchet header
+  dr_header       Json     // { dh, pn, n }
+  created_at      DateTime @default(now())
+  deleted_at      DateTime?
+
+  conversation Conversation @relation(fields: [conversation_id], references: [id])
+  sender       User         @relation(fields: [sender_id], references: [id])
+
+  @@index([conversation_id, created_at])
+  @@map("direct_messages")
+}
+
+// =============================================================================
+// PHASE 7 — ADVANCED MODERATION & COMPLIANCE
+// =============================================================================
+
+// Custom roles beyond owner/moderator/member.
+// Permissions is a JSON array of ChannelPermission enum values.
+model CommunityRole {
+  id           String  @id @default(uuid()) @db.Uuid
+  community_id String  @db.Uuid
+  name         String  // e.g. "Senior Moderator", "VIP"
+  color        String? // hex color for display, e.g. "#e74c3c"
+  hoist        Boolean @default(false)  // show separately in member list
+  mentionable  Boolean @default(false)
+  position     Int     @default(0)      // lower = higher precedence
+  permissions  Json    @default("[]")   // ChannelPermission[] values granted globally
+
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  community   Community          @relation(fields: [community_id], references: [id])
+  assignments RoleMembership[]
+
+  @@unique([community_id, name])
+  @@map("community_roles")
+}
+
+// Assigns a custom role to a community member.
+model RoleMembership {
+  id           String @id @default(uuid()) @db.Uuid
+  community_id String @db.Uuid
+  user_id      String @db.Uuid
+  role_id      String @db.Uuid
+
+  assigned_at DateTime @default(now())
+  assigned_by String?  @db.Uuid // PII: GDPR
+
+  role      CommunityRole @relation(fields: [role_id], references: [id], onDelete: Cascade)
+
+  @@unique([community_id, user_id, role_id])
+  @@map("role_memberships")
+}
+
+// Append-only audit log for all privileged actions.
+model AuditLog {
+  id           String  @id @default(uuid()) @db.Uuid
+  community_id String  @db.Uuid
+  actor_id     String? @db.Uuid // PII: GDPR — anonymised on erasure
+  action       String  // e.g. KICK_MEMBER, BAN_MEMBER, DELETE_MESSAGE, CREATE_ROLE...
+  target_type  String? // member | message | channel | role | invite
+  target_id    String? // target resource ID
+  changes      Json?   // { before, after } for update actions
+  reason       String?
+  ip_address   String? // PII: GDPR Article 4(1) — for compliance
+
+  created_at DateTime @default(now())
+
+  community Community @relation(fields: [community_id], references: [id])
+
+  @@index([community_id, created_at(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// CSAM (Child Sexual Abuse Material) detection reports — safety compliance.
+// Created by automated scanning; reviewed by trust & safety.
+model CsamReport {
+  id           String  @id @default(uuid()) @db.Uuid
+  attachment_id String @db.Uuid  // The flagged attachment
+  community_id  String? @db.Uuid
+  channel_id    String? @db.Uuid
+  uploader_id   String? @db.Uuid // PII: GDPR
+  detection_source String // photodna | ai_classifier | user_report
+  confidence    Float?   // 0.0–1.0 confidence score from classifier
+  hash_match    Boolean @default(false) // true = matched known-CSAM hash database
+  status        String  @default("pending") // pending | reviewed | actioned | false_positive
+  reviewed_by   String? @db.Uuid
+  reviewed_at   DateTime?
+  notes         String?
+
+  created_at DateTime @default(now())
+
+  @@map("csam_reports")
 }

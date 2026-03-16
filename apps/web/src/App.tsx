@@ -6,11 +6,12 @@ import { CommunitySidebar } from "./components/CommunitySidebar";
 import { ChannelSidebar } from "./components/ChannelSidebar";
 import { MessageArea } from "./components/MessageArea";
 import { VoiceChannel } from "./components/VoiceChannel";
+import { DmList } from "./components/DmList";
 import { useDesktopNotifications } from "./hooks/useDesktopNotifications";
 
 function AppShell() {
   const { state } = useApp();
-  const { activeChannelId } = state;
+  const { activeChannelId, dmView } = state;
 
   useDesktopNotifications();
 
@@ -19,20 +20,27 @@ function AppShell() {
       <a href="#main-content" className="skip-nav">Skip to content</a>
       <div className="app-shell">
         <CommunitySidebar />
-        <ChannelSidebar />
-        {activeChannelId ? (
-          <ActiveChannel
-            channelId={activeChannelId}
-            channelType={state.activeChannelType ?? "text"}
-            channelName={state.activeChannelName ?? activeChannelId}
-          />
+
+        {dmView ? (
+          <DmList />
         ) : (
-          <main id="main-content" className="main-content">
-            <div className="empty-state">
-              <span aria-hidden="true" style={{ fontSize: "3rem" }}>✦</span>
-              <p>Select a channel to start chatting</p>
-            </div>
-          </main>
+          <>
+            <ChannelSidebar />
+            {activeChannelId ? (
+              <ActiveChannel
+                channelId={activeChannelId}
+                channelType={state.activeChannelType ?? "text"}
+                channelName={state.activeChannelName ?? activeChannelId}
+              />
+            ) : (
+              <main id="main-content" className="main-content">
+                <div className="empty-state">
+                  <span aria-hidden="true" style={{ fontSize: "3rem" }}>✦</span>
+                  <p>Select a channel to start chatting</p>
+                </div>
+              </main>
+            )}
+          </>
         )}
       </div>
     </>
