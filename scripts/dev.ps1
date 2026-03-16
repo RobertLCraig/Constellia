@@ -124,6 +124,9 @@ if ($Clean) {
         Write-Ok "Pruned dangling Docker images"
     }
 
+    docker builder prune -f | Out-Null
+    Write-Ok "Pruned Docker build cache"
+
     $Rebuild = $true
 }
 
