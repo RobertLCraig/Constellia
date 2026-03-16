@@ -4,8 +4,8 @@
  * Works in Node.js and browsers — no native modules required.
  */
 
-import { x25519 } from "@noble/curves/x25519";
-import { ed25519 } from "@noble/curves/ed25519";
+// x25519 was merged into the ed25519 module in @noble/curves v1.9
+import { x25519, ed25519 } from "@noble/curves/ed25519";
 import { hkdf } from "@noble/hashes/hkdf";
 import { sha256 } from "@noble/hashes/sha256";
 import { hmac } from "@noble/hashes/hmac";

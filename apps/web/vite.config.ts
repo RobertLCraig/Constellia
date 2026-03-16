@@ -24,7 +24,6 @@ export default defineConfig({
   // exports (import → { types, default }). Pre-bundling bypasses that path.
   optimizeDeps: {
     include: [
-      "@noble/curves/x25519",
       "@noble/curves/ed25519",
       "@noble/hashes/hkdf",
       "@noble/hashes/sha256",
