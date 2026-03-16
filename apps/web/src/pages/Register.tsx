@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { api, type ApiResponse } from "../lib/api";
 import { useApp } from "../context/AppContext";
 import { type AuthUser } from "../store/auth";
@@ -13,6 +13,13 @@ interface RegisterPageProps {
   onNavigateLogin: () => void;
 }
 
+const OAUTH_LABELS: Record<string, { label: string; icon: string }> = {
+  google:    { label: "Google",    icon: "G" },
+  microsoft: { label: "Microsoft", icon: "M" },
+  apple:     { label: "Apple",     icon: "" },
+  linkedin:  { label: "LinkedIn",  icon: "in" },
+};
+
 export function RegisterPage({ onNavigateLogin }: RegisterPageProps) {
   const { login } = useApp();
   const [email, setEmail] = useState("");
@@ -21,6 +28,15 @@ export function RegisterPage({ onNavigateLogin }: RegisterPageProps) {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState<string | null>(null);
+  const [enabledProviders, setEnabledProviders] = useState<string[]>([]);
+
+  useEffect(() => {
+    api
+      .get<ApiResponse<{ providers: string[] }>>("/api/v1/auth/oauth/providers")
+      .then((res) => setEnabledProviders(res.data.providers))
+      .catch(() => { });
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -48,10 +64,53 @@ export function RegisterPage({ onNavigateLogin }: RegisterPageProps) {
     }
   };
 
+  const handleOAuth = async (provider: string) => {
+    setOauthLoading(provider);
+    try {
+      const res = await api.get<ApiResponse<{ auth_url: string }>>(
+        `/api/v1/auth/oauth/${provider}`,
+      );
+      window.location.href = res.data.auth_url;
+    } catch {
+      setError(`Failed to initiate ${provider} sign-up.`);
+      setOauthLoading(null);
+    }
+  };
+
   return (
     <main className="auth-page">
       <div className="auth-card" role="main">
         <h1 className="auth-title">Create an account</h1>
+
+        {enabledProviders.length > 0 && (
+          <>
+            <div
+              className="oauth-buttons"
+              role="group"
+              aria-label="Register with a social account"
+            >
+              {enabledProviders.map((provider) => {
+                const meta = OAUTH_LABELS[provider] ?? { label: provider, icon: "?" };
+                return (
+                  <button
+                    key={provider}
+                    className="btn btn-oauth"
+                    onClick={() => void handleOAuth(provider)}
+                    disabled={!!oauthLoading || loading}
+                    aria-label={`Continue with ${meta.label}`}
+                  >
+                    <span className="oauth-icon" aria-hidden="true">{meta.icon}</span>
+                    {oauthLoading === provider ? "Redirecting…" : meta.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="auth-divider" role="separator" aria-label="or register with email">
+              <span>or</span>
+            </div>
+          </>
+        )}
+
         <form onSubmit={(e) => void handleSubmit(e)} noValidate>
           <div className="form-group">
             <label className="form-label" htmlFor="reg-email">Email</label>
@@ -63,7 +122,7 @@ export function RegisterPage({ onNavigateLogin }: RegisterPageProps) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              autoFocus
+              autoFocus={enabledProviders.length === 0}
             />
           </div>
           <div className="form-group">
@@ -115,10 +174,11 @@ export function RegisterPage({ onNavigateLogin }: RegisterPageProps) {
             </label>
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary" disabled={loading}>
+          <button type="submit" className="btn btn-primary" disabled={loading || !!oauthLoading}>
             {loading ? "Creating account…" : "Register"}
           </button>
         </form>
+
         <p style={{ marginBlockStart: "1.25rem", textAlign: "center", fontSize: "0.9rem", color: "var(--color-text-secondary)" }}>
           Already have an account?{" "}
           <button

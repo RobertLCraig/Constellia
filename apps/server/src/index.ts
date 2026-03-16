@@ -36,6 +36,7 @@ import logoutRoute from "./routes/auth/logout.js";
 import refreshRoute from "./routes/auth/refresh.js";
 import passwordResetRoute from "./routes/auth/password-reset.js";
 import mfaRoutes from "./routes/auth/mfa.js";
+import oauthRoutes from "./routes/auth/oauth.js";
 import sessionsRoute from "./routes/account/sessions.js";
 import exportRoute from "./routes/account/export.js";
 import pushTokenRoute from "./routes/account/push-token.js";
@@ -122,6 +123,7 @@ async function bootstrap(): Promise<void> {
           await authRouter.register(passwordResetRoute);
           await authRouter.register(mfaRoutes, { prefix: "/mfa" });
           await authRouter.register(verifyEmailRoutes);
+          await authRouter.register(oauthRoutes, { prefix: "/oauth" });
         },
         { prefix: "/auth" },
       );

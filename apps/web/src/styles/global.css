@@ -317,6 +317,58 @@ input, textarea { font: inherit; }
   padding: 2rem;
 }
 
+/* ── OAuth buttons ──────────────────────────────────────────────────────── */
+.oauth-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin-block-end: 1rem;
+}
+.btn-oauth {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  inline-size: 100%;
+  padding: 0.625rem 1rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--color-border, #2d2e4a);
+  background: var(--color-bg-input, #13141f);
+  color: var(--color-text-primary, #e2e8f0);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.btn-oauth:hover:not(:disabled) {
+  background-color: var(--color-bg-hover, rgba(255,255,255,0.06));
+  border-color: var(--color-accent, #7c6af7);
+}
+.btn-oauth:disabled { opacity: 0.5; cursor: not-allowed; }
+.oauth-icon {
+  inline-size: 1.25rem;
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+/* ── Auth divider (between OAuth and form) ──────────────────────────────── */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 1rem;
+  color: var(--color-text-muted, #718096);
+  font-size: 0.8125rem;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-border, #2d2e4a);
+}
+
 /* ── Select / dropdown ──────────────────────────────────────────────────── */
 .select {
   appearance: none;

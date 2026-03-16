@@ -7,8 +7,8 @@
 
 ## Current Focus
 
-- **Active Phase:** Phase 2 — UX, Stability & Moderation
-- **Active Task:** Phase 2 Execution (Metrics, i18n, UI Polishing)
+- **Active Phase:** Phase 4 — Message Editing, Deletion & Rich Permissions
+- **Active Task:** Phase 3 complete; ready for Phase 4
 - **Worker:** Antigravity (Step 120+)
 - **Started:** 2026-03-16 11:15
 - **Last Completed:** Task 1.12 (Full Metrics), Task 2.3 (en-US support)
@@ -121,9 +121,14 @@
 
 ## Phase 3 — Central Auth + OAuth
 
-- [ ] Optional central auth server
-- [ ] OAuth: Microsoft, Google, Apple, LinkedIn
-- [ ] Biometric auth on mobile
+- [x] OAuth: Google, Microsoft, Apple, LinkedIn
+  - Notes: oauth-providers.ts — PKCE (S256), buildAuthUrl, exchangeCode, fetchUserInfo (normalized across providers; Apple uses ES256 JWT client_secret + id_token JWK verification). oauth.ts routes: GET /auth/oauth/providers, GET /auth/oauth/:provider (initiate + state in Redis 10m), GET /auth/oauth/:provider/callback (validate state → exchange → one-time code in Redis 5m), POST /auth/oauth/exchange (atomic code lookup+delete → tokens). findOrCreateOAuthUser: match OAuthAccount, then email, then create new. Web Login + Register pages show OAuth buttons above form; handle ?oauth_code= callback. OAuthAccount model in Prisma.
+- [x] Biometric auth on mobile
+  - Notes: biometrics.ts — isBiometricAvailable, getSupportedBiometricType, setBiometricEnabled/isBiometricEnabled (SecureStore), authenticateWithBiometrics, attemptBiometricUnlock. Login screen auto-prompts biometric unlock on mount, restores session via stored refresh token. Post-login Alert offers opt-in. oauth-callback.tsx screen handles constellia://auth-callback deep link, exchanges code, offers biometric opt-in.
+- [x] Optional central auth server (apps/auth-server)
+  - Notes: Standalone Fastify service issuing RS256 JWTs. Schema: User, OAuthAccount, RefreshToken. GET /.well-known/jwks.json (public key for remote verification, 1h cache). GET /.well-known/openid-configuration (OIDC discovery). POST /api/v1/auth/token (grant_type=password + refresh_token with rotation). Constellia server's external-auth.ts validates tokens via createRemoteJWKSet. env.ts: JWT_PRIVATE/PUBLIC_KEY_PATH, JWT_ISSUER, JWT_AUDIENCE, TTL knobs.
+- [x] Mobile OAuth (deep-link flow)
+  - Notes: oauth.ts (mobile lib) — initiateOAuth opens browser via Linking.openURL; exchangeOAuthCode calls /oauth/exchange. oauth-callback.tsx Expo Router screen handles constellia://auth-callback?oauth_code= deep link.
 
 ## Phase 4 — Message Editing, Deletion & Rich Permissions
 

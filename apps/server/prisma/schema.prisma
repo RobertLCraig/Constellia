@@ -53,6 +53,7 @@ model User {
   data_exports    DataExportJob[]
   content_reports ContentReport[]
   push_tokens     PushToken[]
+  oauth_accounts  OAuthAccount[]
   preferences     UserPreferences?
   user_keys       UserKey[]
   key_bundles     KeyBundle[]
@@ -330,6 +331,25 @@ model DataExportJob {
   user User @relation(fields: [user_id], references: [id])
 
   @@map("data_export_jobs")
+}
+
+// =============================================================================
+// OAUTH ACCOUNTS — Phase 3 (social login)
+// =============================================================================
+
+model OAuthAccount {
+  id               String @id @default(uuid()) @db.Uuid
+  user_id          String @db.Uuid
+  provider         String // google | microsoft | apple | linkedin
+  provider_user_id String // PII: GDPR Article 4(1) — user's ID on the provider
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@unique([provider, provider_user_id])
+  @@map("oauth_accounts")
 }
 
 // =============================================================================
