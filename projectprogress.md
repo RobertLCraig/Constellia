@@ -8,8 +8,8 @@
 ## Current Focus
 
 - **Active Phase:** Phase 1A — Core Foundation
-- **Active Task:** Task 1.13 — Web Client (React + Vite)
-- **Last Completed:** Tasks 1.9–1.12 — Event pipeline, content reporting, observability (commit pending)
+- **Active Task:** Task 1.14 — Desktop Client (Electron)
+- **Last Completed:** Task 1.13 — Web Client React + Vite (commit pending)
 
 ---
 
@@ -64,9 +64,9 @@
 - [x] **Task 1.12** — Observability
   - Notes: Pino structured logging (all events), request ID middleware, GET /health (DB + Redis + storage), GET /metrics (Prometheus scaffold). Sentry: Phase 2.
 
-- [ ] **Task 1.13** — Web Client (MVP UI)
-  - Dependencies: Task 1.8, Task 1.10
-  - Notes: Login/register, community sidebar, channel sidebar, message area, profile (theme/font/a11y), full i18n, keyboard nav, skip nav link
+- [x] **Task 1.13** — Web Client (MVP UI)
+  - Commit: pending
+  - Notes: React 19 + Vite. AppContext (auth, activeCommunity, activeChannel). Login (+ MFA challenge flow), Register. CommunitySidebar, ChannelSidebar, MessageArea, MessageInput. Skip-nav link, aria-live regions, role=log, aria-current. Typing indicators via WS. CSS logical properties, prefers-reduced-motion. WebSocket client fully implemented (exponential backoff reconnect, PING heartbeat).
 
 - [ ] **Task 1.14** — Desktop Client (MVP Shell)
   - Dependencies: Task 1.13

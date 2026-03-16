@@ -1,0 +1,104 @@
+/**
+ * Global application context.
+ *
+ * Provides: auth state, active community/channel, and dispatch.
+ */
+
+import { createContext, useContext, useReducer, useEffect, type ReactNode } from "react";
+import { type AuthState, type AuthUser, loadAuthState, applyAuthState, clearAuthState } from "../store/auth";
+import { setAccessToken } from "../lib/api";
+import { connectWs } from "../lib/ws";
+
+// ── State ────────────────────────────────────────────────────────────────────
+
+export interface AppState {
+  auth: AuthState;
+  activeCommunityId: string | null;
+  activeChannelId: string | null;
+}
+
+// ── Actions ──────────────────────────────────────────────────────────────────
+
+type Action =
+  | { type: "LOGIN"; auth: AuthState }
+  | { type: "LOGOUT" }
+  | { type: "SET_COMMUNITY"; id: string }
+  | { type: "SET_CHANNEL"; id: string | null };
+
+function reducer(state: AppState, action: Action): AppState {
+  switch (action.type) {
+    case "LOGIN":
+      return { ...state, auth: action.auth };
+    case "LOGOUT":
+      return { ...state, auth: { user: null, accessToken: null, refreshToken: null }, activeCommunityId: null, activeChannelId: null };
+    case "SET_COMMUNITY":
+      return { ...state, activeCommunityId: action.id, activeChannelId: null };
+    case "SET_CHANNEL":
+      return { ...state, activeChannelId: action.id };
+    default:
+      return state;
+  }
+}
+
+// ── Context ──────────────────────────────────────────────────────────────────
+
+interface AppContextValue {
+  state: AppState;
+  login: (auth: AuthState) => void;
+  logout: () => void;
+  setActiveCommunity: (id: string) => void;
+  setActiveChannel: (id: string | null) => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const savedAuth = loadAuthState();
+
+  const [state, dispatch] = useReducer(reducer, {
+    auth: savedAuth,
+    activeCommunityId: null,
+    activeChannelId: null,
+  });
+
+  // Restore WS connection on page load if already logged in
+  useEffect(() => {
+    if (savedAuth.accessToken) {
+      setAccessToken(savedAuth.accessToken);
+      connectWs(savedAuth.accessToken);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const login = (auth: AuthState) => {
+    applyAuthState(auth);
+    dispatch({ type: "LOGIN", auth });
+  };
+
+  const logout = () => {
+    clearAuthState();
+    dispatch({ type: "LOGOUT" });
+  };
+
+  const setActiveCommunity = (id: string) => dispatch({ type: "SET_COMMUNITY", id });
+  const setActiveChannel = (id: string | null) => dispatch({ type: "SET_CHANNEL", id });
+
+  return (
+    <AppContext.Provider value={{ state, login, logout, setActiveCommunity, setActiveChannel }}>
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error("useApp must be used inside AppProvider");
+  return ctx;
+}
+
+export function useAuth(): AuthState {
+  return useApp().state.auth;
+}
+
+export function useCurrentUser(): AuthUser | null {
+  return useAuth().user;
+}
