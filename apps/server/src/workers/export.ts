@@ -17,6 +17,9 @@ import { logger } from "../lib/logger.js";
 import { prisma } from "../lib/prisma.js";
 import { QUEUE_EXPORT, ExportStatus } from "@constellia/shared";
 import { emailQueue } from "../queues/index.js";
+import { env } from "../lib/env.js";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 
 interface ExportJobData {
   job_id: string;
@@ -63,15 +66,21 @@ export function startExportWorker(): Worker {
         ]);
 
         const exportPayload = JSON.stringify({ user, memberships, messages }, null, 2);
+        const fileSizeBytes = BigInt(Buffer.byteLength(exportPayload, "utf8"));
 
-        // MVP: store as JSON string in the DB record itself
-        // Production: upload to S3/object storage and store URL
+        // Write to STORAGE_PATH/exports/<job_id>.json
+        const exportDir = join(env.STORAGE_PATH, "exports");
+        mkdirSync(exportDir, { recursive: true });
+        const filePath = join(exportDir, `${job_id}.json`);
+        writeFileSync(filePath, exportPayload, "utf8");
+
         await prisma.dataExportJob.update({
           where: { id: job_id },
           data: {
             status: ExportStatus.COMPLETE,
             completed_at: new Date(),
-            // download_url: uploadedUrl  — Phase 2 when storage is wired
+            file_path: filePath,
+            file_size_bytes: fileSizeBytes,
           },
         });
 
@@ -79,7 +88,7 @@ export function startExportWorker(): Worker {
         await emailQueue.add("EMAIL_SEND", {
           to: email,
           template: "export-ready",
-          data: { export_size: String(Buffer.byteLength(exportPayload)) },
+          data: { export_size: String(fileSizeBytes) },
         });
 
         logger.info({ event: "export.complete", job_id, user_id }, "Data export complete");

@@ -141,6 +141,18 @@ export async function handleWebSocketConnection(
           const payload = parsed.payload as { channel_id?: string };
           if (!payload?.channel_id) return;
 
+          // Verify user is a member of the channel's community before subscribing
+          const joinChannel = await prisma.channel.findFirst({
+            where: { id: payload.channel_id, deleted_at: null },
+            select: { community_id: true },
+          });
+          if (!joinChannel) return;
+
+          const joinMember = await prisma.communityMember.findFirst({
+            where: { user_id: userId, community_id: joinChannel.community_id, deleted_at: null },
+          });
+          if (!joinMember) return;
+
           unsubscribers.push(
             await subscribe(channelTopic(payload.channel_id), (message) => {
               const msg = message as { event: string; payload: unknown };

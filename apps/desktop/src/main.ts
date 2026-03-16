@@ -9,7 +9,7 @@
  * 5. Security: contextIsolation=true, nodeIntegration=false, CSP headers
  */
 
-import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, dialog } from "electron";
+import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage } from "electron";
 import path from "node:path";
 import fs from "node:fs";
 import { autoUpdater } from "electron-updater";
@@ -98,21 +98,6 @@ function createTray(): void {
       mainWindow?.show();
     }
   });
-}
-
-// ── First-launch server URL prompt ────────────────────────────────────────
-
-async function promptForServerUrl(): Promise<string | null> {
-  // Use a simple dialog — a proper Electron prompt window is Phase 2 polish
-  const result = await dialog.showInputBox?.({
-    title: "Constellia",
-    message: "Enter your Constellia server URL:",
-    defaultValue: "http://localhost:3000",
-  } as Parameters<typeof dialog.showInputBox>[0]).catch(() => null);
-
-  // dialog.showInputBox is not a standard Electron API — fall back to a
-  // dedicated prompt window
-  return result ?? null;
 }
 
 // ── App lifecycle ─────────────────────────────────────────────────────────

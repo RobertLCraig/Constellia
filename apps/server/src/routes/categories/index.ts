@@ -120,6 +120,12 @@ const categoryRoutes: FastifyPluginAsync = async (fastify) => {
       select: { id: true, community_id: true, name: true, sort_order: true, created_at: true },
     });
 
+    await publish(communityChannel(communityId), ServerEvent.COMMUNITY_UPDATED, {
+      type: "category_updated",
+      category,
+      community_id: communityId,
+    });
+
     ok(reply, { category });
   });
 
