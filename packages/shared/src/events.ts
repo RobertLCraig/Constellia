@@ -14,6 +14,10 @@ export enum ClientEvent {
   PRESENCE_UPDATE = "PRESENCE_UPDATE",
   CHANNEL_JOIN = "CHANNEL_JOIN",
   CHANNEL_LEAVE = "CHANNEL_LEAVE",
+  VOICE_JOIN = "VOICE_JOIN",
+  VOICE_LEAVE = "VOICE_LEAVE",
+  VOICE_SIGNAL = "VOICE_SIGNAL",   // WebRTC offer/answer/ICE relay
+  VOICE_MUTE = "VOICE_MUTE",
 }
 
 // ---------------------------------------------------------------------------
@@ -33,6 +37,10 @@ export enum ServerEvent {
   CHANNEL_DELETED = "CHANNEL_DELETED",
   COMMUNITY_UPDATED = "COMMUNITY_UPDATED",
   ERROR = "ERROR",
+  VOICE_USER_JOINED = "VOICE_USER_JOINED",
+  VOICE_USER_LEFT = "VOICE_USER_LEFT",
+  VOICE_SIGNAL = "VOICE_SIGNAL",
+  VOICE_STATE = "VOICE_STATE",     // full state snapshot on join
 }
 
 // ---------------------------------------------------------------------------
@@ -47,6 +55,7 @@ export enum JobEvent {
   EMAIL_SEND = "EMAIL_SEND",
   PUSH_SEND = "PUSH_SEND",
   MENTION_CREATED = "MENTION_CREATED",
+  ATTACHMENT_UPLOAD = "ATTACHMENT_UPLOAD",
 }
 
 // ---------------------------------------------------------------------------

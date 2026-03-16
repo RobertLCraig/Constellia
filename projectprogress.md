@@ -7,8 +7,8 @@
 
 ## Current Focus
 
-- **Active Phase:** Phase 5 — Voice & Media
-- **Active Task:** Phase 4 complete; ready for Phase 5
+- **Active Phase:** Phase 6 — End-to-End Encryption
+- **Active Task:** Phase 5 complete; ready for Phase 6
 - **Worker:** Antigravity (Step 120+)
 - **Started:** 2026-03-16 11:15
 - **Last Completed:** Task 1.12 (Full Metrics), Task 2.3 (en-US support)
@@ -141,9 +141,12 @@
 
 ## Phase 5 — Voice & Media
 
-- [ ] Voice channels (WebRTC + coturn)
-- [ ] File uploads via storage abstraction
-- [ ] Media previews, link unfurling
+- [x] Voice channels (WebRTC + coturn)
+  - Notes: WS signaling relay — VOICE_JOIN/LEAVE/SIGNAL/MUTE (client) → VOICE_USER_JOINED/LEFT/SIGNAL/STATE (server). Redis set `voice:participants:{channelId}` (2h TTL). HMAC-SHA1 time-limited TURN credentials (RFC 5766) via GET /voice/:id/turn. TURN_URL + TURN_SECRET env vars. Disconnect cleanup removes user from all voice sets. Web: useVoice hook (RTCPeerConnection mesh, getUserMedia, perfect negotiation), VoiceChannel.tsx component (connect/disconnect, mute toggle, participant list, remote audio elements). AppContext carries activeChannelType; App.tsx routes to VoiceChannel vs MessageArea. apps/coturn/turnserver.conf with HMAC auth-secret.
+- [x] File uploads via storage abstraction
+  - Notes: storage.ts abstraction: LocalStorage (fs.promises) + S3Storage (@aws-sdk/client-s3 + s3-request-presigner). Attachment Prisma model (message_id nullable, channel_id, storage_key, mime_type, size_bytes, width/height for images). POST /channels/:id/attachments (multipart, ATTACH_FILES permission, 10MB default cap, MIME allowlist). GET /attachments/:id (membership check, stream local or redirect S3 presigned URL). DELETE /attachments/:id. message.send accepts attachment_ids[], links via updateMany. MessageInput: 📎 button → hidden file input → upload to API → pending chip list → sent with message. MessageArea: renders image (img)/video/audio/file attachments per MIME type.
+- [x] Media previews, link unfurling
+  - Notes: GET /api/v1/unfurl?url= — parses og:/twitter:/html meta tags; SSRF prevention (blocked private IP ranges, http/https only); 500KB response cap; stops at </head>; Redis cache 1h. Web: LinkPreview component fetches on mount, renders border-start card with og:image/title/description (max 3 per message, deduped URLs).
 
 ## Phase 6 — End-to-End Encryption
 

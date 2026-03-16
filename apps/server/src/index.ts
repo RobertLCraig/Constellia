@@ -10,6 +10,7 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import fastifyWebSocket from "@fastify/websocket";
+import multipart from "@fastify/multipart";
 import { env } from "./lib/env.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
@@ -51,6 +52,9 @@ import messageRoutes from "./routes/messages/index.js";
 import reportRoutes from "./routes/messages/report.js";
 import categoryRoutes from "./routes/categories/index.js";
 import forumRoutes from "./routes/forum/index.js";
+import attachmentRoutes from "./routes/attachments/index.js";
+import voiceRoutes from "./routes/voice/index.js";
+import unfurlRoutes from "./routes/unfurl/index.js";
 import { handleWebSocketConnection } from "./ws/handler.js";
 import { redisSub, redisPub } from "./lib/redis.js";
 import { startMainWorker } from "./workers/main.js";
@@ -78,6 +82,7 @@ async function bootstrap(): Promise<void> {
   await fastify.register(redisPlugin);
   await fastify.register(authPlugin);
   await fastify.register(fastifyWebSocket);
+  await fastify.register(multipart);
 
   await fastify.register(cors, {
     origin: env.NODE_ENV === "development" ? true : env.APP_URL,
@@ -159,6 +164,15 @@ async function bootstrap(): Promise<void> {
 
       // Forum channels — threads + replies (Task 1.18)
       await api.register(forumRoutes, { prefix: "/channels" });
+
+      // Attachments (Phase 5)
+      await api.register(attachmentRoutes);
+
+      // Voice (Phase 5)
+      await api.register(voiceRoutes, { prefix: "/voice" });
+
+      // Link unfurling (Phase 5)
+      await api.register(unfurlRoutes, { prefix: "/unfurl" });
     },
     { prefix: API_PREFIX },
   );

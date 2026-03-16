@@ -66,6 +66,15 @@ const envSchema = z.object({
   LINKEDIN_CLIENT_ID: z.string().optional(),
   LINKEDIN_CLIENT_SECRET: z.string().optional(),
 
+  // Voice (coturn TURN server credentials)
+  TURN_URL: z.string().optional(),           // e.g. turn:turn.example.com:3478
+  TURN_SECRET: z.string().optional(),        // shared HMAC secret for time-limited credentials
+  TURN_TTL_SECONDS: z.coerce.number().default(3600),
+
+  // Link unfurling
+  UNFURL_MAX_RESPONSE_BYTES: z.coerce.number().default(500_000),  // 500KB cap
+  UNFURL_TIMEOUT_MS: z.coerce.number().default(5_000),
+
   // ── Central auth server — optional external OIDC/JWT issuer (Phase 3B) ────
   EXTERNAL_AUTH_URL: z.string().url().optional(),
   EXTERNAL_AUTH_AUDIENCE: z.string().optional(),

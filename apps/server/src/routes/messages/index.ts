@@ -21,6 +21,7 @@ import { ChannelPermission, ServerEvent } from "@constellia/shared";
 const sendSchema = z.object({
   content: z.string().min(1).max(4000),
   nonce: z.string().max(64).optional(), // Client-generated dedup key
+  attachment_ids: z.array(z.string().uuid()).max(10).optional(),
 });
 
 const editSchema = z.object({
@@ -78,8 +79,30 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
             avatar_url: true,
           },
         },
+        attachments: {
+          select: {
+            id: true,
+            filename: true,
+            mime_type: true,
+            size_bytes: true,
+            width: true,
+            height: true,
+          },
+        },
       },
     });
+
+    if (parse.data.attachment_ids?.length) {
+      await prisma.attachment.updateMany({
+        where: {
+          id: { in: parse.data.attachment_ids },
+          channel_id: channelId,
+          uploaded_by: request.userId,
+          message_id: null,
+        },
+        data: { message_id: message.id },
+      });
+    }
 
     // Publish to channel topic (all subscribers receive in real-time)
     await publish(channelTopic(channelId), ServerEvent.MESSAGE_CREATED, {
@@ -152,6 +175,16 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
             username: true,
             display_name: true,
             avatar_url: true,
+          },
+        },
+        attachments: {
+          select: {
+            id: true,
+            filename: true,
+            mime_type: true,
+            size_bytes: true,
+            width: true,
+            height: true,
           },
         },
       },

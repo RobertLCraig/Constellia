@@ -57,6 +57,7 @@ model User {
   preferences     UserPreferences?
   user_keys       UserKey[]
   key_bundles     KeyBundle[]
+  attachments     Attachment[]
 
   @@map("users")
 }
@@ -228,6 +229,7 @@ model Channel {
   category     Category?                  @relation(fields: [category_id], references: [id])
   messages     Message[]
   permissions  ChannelPermissionOverride[]
+  attachments  Attachment[]
 
   @@map("channels")
 }
@@ -278,12 +280,13 @@ model Message {
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
 
-  channel Channel       @relation(fields: [channel_id], references: [id])
-  author  User?         @relation(fields: [author_id], references: [id])
-  reports ContentReport[]
-  edits   MessageEdit[]
-  thread  Message?      @relation("ThreadMessages", fields: [thread_id], references: [id])
-  replies Message[]     @relation("ThreadMessages")
+  channel     Channel       @relation(fields: [channel_id], references: [id])
+  author      User?         @relation(fields: [author_id], references: [id])
+  reports     ContentReport[]
+  edits       MessageEdit[]
+  thread      Message?      @relation("ThreadMessages", fields: [thread_id], references: [id])
+  replies     Message[]     @relation("ThreadMessages")
+  attachments Attachment[]
 
   @@map("messages")
 }
@@ -303,6 +306,33 @@ model MessageEdit {
 
   @@index([message_id])
   @@map("message_edits")
+}
+
+// =============================================================================
+// ATTACHMENTS — Phase 5 (file uploads)
+// =============================================================================
+
+model Attachment {
+  id            String   @id @default(uuid()) @db.Uuid
+  message_id    String?  @db.Uuid  // null until message is sent
+  channel_id    String   @db.Uuid
+  uploaded_by   String   @db.Uuid  // PII: GDPR Article 4(1)
+  filename      String              // Original filename (sanitised)
+  mime_type     String
+  size_bytes    Int
+  storage_key   String              // Key in storage abstraction (never a public URL)
+  width         Int?                // For images
+  height        Int?                // For images
+
+  created_at DateTime @default(now())
+
+  message  Message? @relation(fields: [message_id], references: [id], onDelete: SetNull)
+  channel  Channel  @relation(fields: [channel_id], references: [id])
+  uploader User     @relation(fields: [uploaded_by], references: [id])
+
+  @@index([message_id])
+  @@index([channel_id])
+  @@map("attachments")
 }
 
 // =============================================================================

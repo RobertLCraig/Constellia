@@ -5,6 +5,7 @@ import { RegisterPage } from "./pages/Register";
 import { CommunitySidebar } from "./components/CommunitySidebar";
 import { ChannelSidebar } from "./components/ChannelSidebar";
 import { MessageArea } from "./components/MessageArea";
+import { VoiceChannel } from "./components/VoiceChannel";
 import { useDesktopNotifications } from "./hooks/useDesktopNotifications";
 
 function AppShell() {
@@ -20,7 +21,11 @@ function AppShell() {
         <CommunitySidebar />
         <ChannelSidebar />
         {activeChannelId ? (
-          <ActiveChannel channelId={activeChannelId} />
+          <ActiveChannel
+            channelId={activeChannelId}
+            channelType={state.activeChannelType ?? "text"}
+            channelName={state.activeChannelName ?? activeChannelId}
+          />
         ) : (
           <main id="main-content" className="main-content">
             <div className="empty-state">
@@ -34,11 +39,15 @@ function AppShell() {
   );
 }
 
-function ActiveChannel({ channelId }: { channelId: string }) {
-  // Resolve channel name from state — for now we pass the ID until a
-  // channel-detail lookup is wired in; the topbar will show the full name
-  // from the MessageArea component in a future pass.
-  return <MessageArea channelId={channelId} channelName={channelId} />;
+function ActiveChannel({ channelId, channelType, channelName }: {
+  channelId: string;
+  channelType: string;
+  channelName: string;
+}) {
+  if (channelType === "voice") {
+    return <VoiceChannel channelId={channelId} channelName={channelName} />;
+  }
+  return <MessageArea channelId={channelId} channelName={channelName} />;
 }
 
 type Page = "login" | "register";

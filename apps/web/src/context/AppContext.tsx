@@ -15,6 +15,8 @@ export interface AppState {
   auth: AuthState;
   activeCommunityId: string | null;
   activeChannelId: string | null;
+  activeChannelName: string | null;
+  activeChannelType: string | null;
   locale: string;
 }
 
@@ -24,7 +26,7 @@ type Action =
   | { type: "LOGIN"; auth: AuthState }
   | { type: "LOGOUT" }
   | { type: "SET_COMMUNITY"; id: string }
-  | { type: "SET_CHANNEL"; id: string | null }
+  | { type: "SET_CHANNEL"; id: string | null; name?: string; channelType?: string }
   | { type: "SET_LOCALE"; locale: string };
 
 function reducer(state: AppState, action: Action): AppState {
@@ -32,11 +34,29 @@ function reducer(state: AppState, action: Action): AppState {
     case "LOGIN":
       return { ...state, auth: action.auth };
     case "LOGOUT":
-      return { ...state, auth: { user: null, accessToken: null, refreshToken: null }, activeCommunityId: null, activeChannelId: null };
+      return {
+        ...state,
+        auth: { user: null, accessToken: null, refreshToken: null },
+        activeCommunityId: null,
+        activeChannelId: null,
+        activeChannelName: null,
+        activeChannelType: null,
+      };
     case "SET_COMMUNITY":
-      return { ...state, activeCommunityId: action.id, activeChannelId: null };
+      return {
+        ...state,
+        activeCommunityId: action.id,
+        activeChannelId: null,
+        activeChannelName: null,
+        activeChannelType: null,
+      };
     case "SET_CHANNEL":
-      return { ...state, activeChannelId: action.id };
+      return {
+        ...state,
+        activeChannelId: action.id,
+        activeChannelName: action.name ?? null,
+        activeChannelType: action.channelType ?? "text",
+      };
     case "SET_LOCALE":
       return { ...state, locale: action.locale };
     default:
@@ -51,7 +71,7 @@ interface AppContextValue {
   login: (auth: AuthState) => void;
   logout: () => void;
   setActiveCommunity: (id: string) => void;
-  setActiveChannel: (id: string | null) => void;
+  setActiveChannel: (id: string | null, name?: string, channelType?: string) => void;
   setLocale: (locale: string) => void;
 }
 
@@ -64,6 +84,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     auth: savedAuth,
     activeCommunityId: null,
     activeChannelId: null,
+    activeChannelName: null,
+    activeChannelType: null,
     locale: localStorage.getItem("constellia_locale") ?? "en-GB",
   });
 
@@ -86,7 +108,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const setActiveCommunity = (id: string) => dispatch({ type: "SET_COMMUNITY", id });
-  const setActiveChannel = (id: string | null) => dispatch({ type: "SET_CHANNEL", id });
+  const setActiveChannel = (id: string | null, name?: string, channelType?: string) =>
+    dispatch({ type: "SET_CHANNEL", id, name, channelType });
   const RTL_LOCALES = new Set(["ar", "he", "fa", "ur", "ps"]);
 
   const setLocale = (locale: string) => {
