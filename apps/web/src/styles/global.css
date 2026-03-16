@@ -507,6 +507,98 @@ input, textarea { font: inherit; }
 [dir="rtl"] .message-input-wrapper { flex-direction: row-reverse; }
 [dir="rtl"] .auth-title { text-align: center; }
 
+/* ── Message actions + inline edit (Phase 4) ────────────────────────────── */
+.message-row { position: relative; }
+.message-row:hover .message-actions { opacity: 1; pointer-events: auto; }
+.message-actions {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.5rem;
+  display: flex;
+  gap: 0.25rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+  background: var(--color-bg-secondary, #13141f);
+  border-radius: 6px;
+  padding: 0.15rem 0.25rem;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+}
+.message-action-btn {
+  font-size: 0.85rem;
+  padding: 0.2rem 0.35rem;
+  line-height: 1;
+}
+.message-action-btn--danger:hover { color: var(--color-danger, #ef4444); }
+.message-edited-badge {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.7rem;
+  color: var(--color-text-secondary, #a0aec0);
+  text-decoration: underline dotted;
+  padding: 0 0.25rem;
+}
+.message-edited-badge:hover { color: var(--color-text-primary, #e2e8f0); }
+.message-edit-form { display: flex; flex-direction: column; gap: 0.4rem; margin-block-start: 0.25rem; }
+.message-edit-input {
+  background: var(--color-bg-secondary, #13141f);
+  border: 1px solid var(--color-accent, #7c6af7);
+  border-radius: 6px;
+  color: var(--color-text-primary, #e2e8f0);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  padding: 0.5rem 0.75rem;
+  resize: vertical;
+  outline: none;
+  width: 100%;
+}
+.message-edit-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.message-edit-hint { font-size: 0.75rem; color: var(--color-text-secondary, #a0aec0); flex: 1; }
+
+/* ── Edit history list ──────────────────────────────────────────────────── */
+.edit-history-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 1rem; }
+.edit-history-item { padding: 0.75rem; background: var(--color-bg-secondary, #13141f); border-radius: 6px; }
+.edit-history-item--current { border: 1px solid var(--color-accent, #7c6af7); }
+.edit-history-time { display: block; font-size: 0.75rem; color: var(--color-text-secondary, #a0aec0); margin-block-end: 0.3rem; }
+.edit-history-content { font-size: 0.9375rem; color: var(--color-text-primary, #e2e8f0); white-space: pre-wrap; }
+
+/* ── Channel permission overrides UI ────────────────────────────────────── */
+.perm-role-section { margin-block-end: 1.5rem; }
+.perm-role-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary, #a0aec0);
+  margin-block-end: 0.5rem;
+}
+.perm-list { display: flex; flex-direction: column; gap: 0.35rem; }
+.perm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  background: var(--color-bg-secondary, #13141f);
+}
+.perm-label { font-size: 0.875rem; color: var(--color-text-primary, #e2e8f0); }
+.perm-toggle {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s;
+  min-width: 6.5rem;
+  text-align: center;
+}
+.perm-toggle--default { background: var(--color-surface, #2d2e4a); color: var(--color-text-secondary, #a0aec0); }
+.perm-toggle--allow  { background: #1a4a2e; color: #4ade80; }
+.perm-toggle--deny   { background: #4a1a1a; color: #f87171; }
+.perm-toggle:hover   { filter: brightness(1.15); }
+
 /* ── Reduced motion ─────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

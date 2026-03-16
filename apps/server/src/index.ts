@@ -46,6 +46,7 @@ import { inviteRoutes, inviteJoinRoute } from "./routes/communities/invites.js";
 import moderationRoutes from "./routes/communities/moderation.js";
 import verifyEmailRoutes from "./routes/auth/verify-email.js";
 import channelRoutes from "./routes/channels/index.js";
+import channelPermissionRoutes from "./routes/channels/permissions.js";
 import messageRoutes from "./routes/messages/index.js";
 import reportRoutes from "./routes/messages/report.js";
 import categoryRoutes from "./routes/categories/index.js";
@@ -145,8 +146,9 @@ async function bootstrap(): Promise<void> {
       await api.register(moderationRoutes, { prefix: "/communities" });
       await api.register(inviteJoinRoute);
 
-      // Channels (Task 1.7)
+      // Channels (Task 1.7) + Channel permissions (Phase 4)
       await api.register(channelRoutes, { prefix: "/communities" });
+      await api.register(channelPermissionRoutes, { prefix: "/communities" });
 
       // Messages (Task 1.8) + Content Reporting (Task 1.11)
       await api.register(messageRoutes, { prefix: "/channels" });

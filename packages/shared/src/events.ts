@@ -72,7 +72,19 @@ export enum ChannelType {
 // ---------------------------------------------------------------------------
 export enum MemberRole {
   OWNER = "owner",
+  MODERATOR = "moderator",
   MEMBER = "member",
+}
+
+// ---------------------------------------------------------------------------
+// Channel permission keys
+// ---------------------------------------------------------------------------
+export enum ChannelPermission {
+  SEND_MESSAGES = "SEND_MESSAGES",
+  READ_MESSAGES = "READ_MESSAGES",
+  MANAGE_MESSAGES = "MANAGE_MESSAGES", // Edit/delete any message
+  MANAGE_CHANNEL = "MANAGE_CHANNEL",   // Edit channel settings
+  ATTACH_FILES = "ATTACH_FILES",       // Phase 5: file uploads
 }
 
 // ---------------------------------------------------------------------------

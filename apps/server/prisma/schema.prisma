@@ -131,7 +131,7 @@ model CommunityMember {
   id           String   @id @default(uuid()) @db.Uuid
   community_id String   @db.Uuid
   user_id      String   @db.Uuid
-  role         String   @default("member") // owner | member
+  role         String   @default("member") // owner | moderator | member
   banned       Boolean  @default(false)
   banned_at    DateTime?
   banned_by    String?  @db.Uuid // PII: GDPR — anonymised on erasure
@@ -224,11 +224,32 @@ model Channel {
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
 
-  community Community  @relation(fields: [community_id], references: [id])
-  category  Category?  @relation(fields: [category_id], references: [id])
-  messages  Message[]
+  community    Community                  @relation(fields: [community_id], references: [id])
+  category     Category?                  @relation(fields: [category_id], references: [id])
+  messages     Message[]
+  permissions  ChannelPermissionOverride[]
 
   @@map("channels")
+}
+
+// =============================================================================
+// CHANNEL PERMISSION OVERRIDES — Phase 4
+// Stores per-role permission allow/deny lists for a channel.
+// Owner always has all permissions. Defaults (no row): member and moderator
+// inherit the community-wide defaults defined in ChannelPermission enum.
+// =============================================================================
+
+model ChannelPermissionOverride {
+  id         String @id @default(uuid()) @db.Uuid
+  channel_id String @db.Uuid
+  role       String // member | moderator
+  allow      Json   @default("[]") // ChannelPermission[] — explicit grants
+  deny       Json   @default("[]") // ChannelPermission[] — explicit denials
+
+  channel Channel @relation(fields: [channel_id], references: [id], onDelete: Cascade)
+
+  @@unique([channel_id, role])
+  @@map("channel_permission_overrides")
 }
 
 // =============================================================================
@@ -257,13 +278,31 @@ model Message {
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
 
-  channel Channel    @relation(fields: [channel_id], references: [id])
-  author  User?      @relation(fields: [author_id], references: [id])
+  channel Channel       @relation(fields: [channel_id], references: [id])
+  author  User?         @relation(fields: [author_id], references: [id])
   reports ContentReport[]
-  thread  Message?   @relation("ThreadMessages", fields: [thread_id], references: [id])
-  replies Message[]  @relation("ThreadMessages")
+  edits   MessageEdit[]
+  thread  Message?      @relation("ThreadMessages", fields: [thread_id], references: [id])
+  replies Message[]     @relation("ThreadMessages")
 
   @@map("messages")
+}
+
+// =============================================================================
+// MESSAGE EDITS — Phase 4 (edit history)
+// Stores each previous version of a message's content for audit/display.
+// =============================================================================
+
+model MessageEdit {
+  id         String   @id @default(uuid()) @db.Uuid
+  message_id String   @db.Uuid
+  content    String   // Previous content before this edit // PII: GDPR Article 4(1)
+  edited_at  DateTime @default(now())
+
+  message Message @relation(fields: [message_id], references: [id], onDelete: Cascade)
+
+  @@index([message_id])
+  @@map("message_edits")
 }
 
 // =============================================================================

@@ -3,7 +3,7 @@
  * These mirror the database schema and API response shapes.
  */
 
-import type { ChannelType, ExportStatus, MemberRole, PresenceStatus } from "./events.js";
+import type { ChannelPermission, ChannelType, ExportStatus, MemberRole, PresenceStatus } from "./events.js";
 
 // ---------------------------------------------------------------------------
 // Pagination
@@ -129,6 +129,26 @@ export interface DataExportJob {
   completed_at: string | null;
   expires_at: string | null;
   file_size_bytes: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// Message edit history
+// ---------------------------------------------------------------------------
+export interface MessageEdit {
+  id: string;
+  message_id: string;
+  content: string; // Content before this edit
+  edited_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// Channel permission overrides
+// ---------------------------------------------------------------------------
+export interface ChannelPermissionOverride {
+  channel_id: string;
+  role: MemberRole.MODERATOR | MemberRole.MEMBER;
+  allow: ChannelPermission[];
+  deny: ChannelPermission[];
 }
 
 // ---------------------------------------------------------------------------

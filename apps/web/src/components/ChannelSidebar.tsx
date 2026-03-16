@@ -4,6 +4,7 @@ import { useApp, useCurrentUser } from "../context/AppContext";
 import { LanguageSelector } from "./LanguageSelector";
 import { CommunitySettingsModal } from "./CommunitySettingsModal";
 import { CreateChannelModal } from "./CreateChannelModal";
+import { ChannelPermissionsModal } from "./ChannelPermissionsModal";
 
 interface Channel {
   id: string;
@@ -30,6 +31,7 @@ export function ChannelSidebar() {
   const [community, setCommunity] = useState<Community | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showCreateChannel, setShowCreateChannel] = useState(false);
+  const [permissionsChannelId, setPermissionsChannelId] = useState<string | null>(null);
 
   // Drag-and-drop state
   const dragIndex = useRef<number | null>(null);
@@ -163,14 +165,25 @@ export function ChannelSidebar() {
                   <span aria-label="Hidden channel" title="Hidden" style={{ fontSize: "0.75rem", opacity: 0.6 }}>👁‍🗨</span>
                 )}
                 {isOwner && (
-                  <span
-                    className="drag-handle"
-                    aria-hidden="true"
-                    title="Drag to reorder"
-                    style={{ cursor: "grab", opacity: 0.4, fontSize: "0.75rem", paddingInlineStart: "0.25rem" }}
-                  >
-                    ⠿
-                  </span>
+                  <>
+                    <button
+                      className="btn btn-ghost message-action-btn"
+                      aria-label={`Permissions for ${ch.name}`}
+                      title="Channel permissions"
+                      style={{ padding: "0.1rem 0.25rem", fontSize: "0.7rem", opacity: 0.5 }}
+                      onClick={(e) => { e.stopPropagation(); setPermissionsChannelId(ch.id); }}
+                    >
+                      🔒
+                    </button>
+                    <span
+                      className="drag-handle"
+                      aria-hidden="true"
+                      title="Drag to reorder"
+                      style={{ cursor: "grab", opacity: 0.4, fontSize: "0.75rem", paddingInlineStart: "0.25rem" }}
+                    >
+                      ⠿
+                    </span>
+                  </>
                 )}
               </button>
             </li>
@@ -202,6 +215,15 @@ export function ChannelSidebar() {
           onClose={() => setShowCreateChannel(false)}
           communityId={activeCommunityId}
           onCreated={(ch) => setChannels((prev) => [...prev, ch])}
+        />
+      )}
+
+      {activeCommunityId && permissionsChannelId && (
+        <ChannelPermissionsModal
+          communityId={activeCommunityId}
+          channelId={permissionsChannelId}
+          channelName={channels.find((c) => c.id === permissionsChannelId)?.name ?? ""}
+          onClose={() => setPermissionsChannelId(null)}
         />
       )}
     </>

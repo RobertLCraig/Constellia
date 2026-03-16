@@ -7,8 +7,8 @@
 
 ## Current Focus
 
-- **Active Phase:** Phase 4 — Message Editing, Deletion & Rich Permissions
-- **Active Task:** Phase 3 complete; ready for Phase 4
+- **Active Phase:** Phase 5 — Voice & Media
+- **Active Task:** Phase 4 complete; ready for Phase 5
 - **Worker:** Antigravity (Step 120+)
 - **Started:** 2026-03-16 11:15
 - **Last Completed:** Task 1.12 (Full Metrics), Task 2.3 (en-US support)
@@ -132,9 +132,12 @@
 
 ## Phase 4 — Message Editing, Deletion & Rich Permissions
 
-- [ ] User edit/delete own messages
-- [ ] Edit history
-- [ ] Per-channel permission overrides per role
+- [x] User edit/delete own messages
+  - Notes: PATCH /channels/:id/messages/:id — author or MANAGE_MESSAGES permission. Stores old content in MessageEdit, sets edited_at, publishes MESSAGE_UPDATED WS event. DELETE now also checks MANAGE_MESSAGES for non-authors (was requireOwner). Web: inline textarea edit on own/manageable messages (Enter=save, Esc=cancel). Delete button with danger hover.
+- [x] Edit history
+  - Notes: MessageEdit model (message_id, content, edited_at). GET /channels/:id/messages/:id/edits — members can view. Web: "edited" badge (styled link button) opens EditHistoryModal with chronological list of previous versions + current.
+- [x] Per-channel permission overrides per role
+  - Notes: ChannelPermissionOverride model (channel_id, role, allow[], deny[] — JSON arrays). MemberRole.MODERATOR added. ChannelPermission enum (SEND_MESSAGES, READ_MESSAGES, MANAGE_MESSAGES, MANAGE_CHANNEL, ATTACH_FILES). permissions.ts: hasChannelPermission, requireChannelPermission, requireModerator. Default allow by role: moderator=[SEND,READ,MANAGE_MESSAGES]; member=[SEND,READ]. GET/PUT /communities/:id/channels/:id/permissions — owner only. Web: 🔒 button per channel in ChannelSidebar opens ChannelPermissionsModal with allow/deny toggles per role (cycle: default→allow→deny).
 
 ## Phase 5 — Voice & Media
 

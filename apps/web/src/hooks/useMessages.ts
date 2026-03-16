@@ -68,6 +68,12 @@ export function useMessages(channelId: string | null) {
       setMessages((prev) => [...prev, message]);
     };
 
+    const handleUpdated = (payload: unknown) => {
+      const { message } = payload as { message: Message };
+      if (message.channel_id !== channelRef.current) return;
+      setMessages((prev) => prev.map((m) => m.id === message.id ? message : m));
+    };
+
     const handleDeleted = (payload: unknown) => {
       const { message_id, channel_id } = payload as { message_id: string; channel_id: string };
       if (channel_id !== channelRef.current) return;
@@ -75,10 +81,12 @@ export function useMessages(channelId: string | null) {
     };
 
     const unsubNew = wsClient.on(ServerEvent.MESSAGE_CREATED, handleNew);
+    const unsubUpd = wsClient.on(ServerEvent.MESSAGE_UPDATED, handleUpdated);
     const unsubDel = wsClient.on(ServerEvent.MESSAGE_DELETED, handleDeleted);
 
     return () => {
       unsubNew();
+      unsubUpd();
       unsubDel();
     };
   }, [channelId, load]);
@@ -92,10 +100,15 @@ export function useMessages(channelId: string | null) {
     await api.post(`/api/v1/channels/${channelId}/messages`, { content });
   };
 
+  const editMessage = async (messageId: string, content: string): Promise<void> => {
+    if (!channelId) return;
+    await api.patch(`/api/v1/channels/${channelId}/messages/${messageId}`, { content });
+  };
+
   const deleteMessage = async (messageId: string): Promise<void> => {
     if (!channelId) return;
     await api.delete(`/api/v1/channels/${channelId}/messages/${messageId}`);
   };
 
-  return { messages, loading, hasMore, loadMore, sendMessage, deleteMessage };
+  return { messages, loading, hasMore, loadMore, sendMessage, editMessage, deleteMessage };
 }
