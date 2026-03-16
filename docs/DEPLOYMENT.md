@@ -12,7 +12,7 @@ docker compose -f docker-compose.dev.yml up
 ```
 
 App available at http://localhost:3000.
-Migrations run automatically. Seed data loaded if database is empty.
+Migrations run automatically on startup. Seed data loaded if database is empty.
 
 ---
 
@@ -42,7 +42,7 @@ Migrations run automatically. Seed data loaded if database is empty.
 git clone <repo-url> /opt/constellia
 cd /opt/constellia
 cp .env.example .env
-nano .env  # Set required values
+nano .env  # Set required values (see Environment Variables below)
 ```
 
 ### 2. Start the stack
@@ -50,6 +50,9 @@ nano .env  # Set required values
 ```bash
 docker compose up -d
 ```
+
+This starts PostgreSQL, Redis, and the Constellia server.
+Prisma migrations run automatically on first start.
 
 ### 3. Nginx reverse proxy
 
@@ -98,33 +101,127 @@ PostgreSQL `DATABASE_URL` should use the standard connection string format.
 
 ## Environment Variables
 
-See `.env.example` for the full list with explanatory comments.
+Copy `.env.example` to `.env` and edit as needed.
 
 ### Required
 
 | Variable | Description |
 |---|---|
-| `DATABASE_URL` | PostgreSQL connection string |
-| `REDIS_URL` | Redis connection string |
-| `JWT_SECRET` | Min 32-character random string |
-| `ABUSE_CONTACT_EMAIL` | Your abuse contact email |
-| `PRIVACY_POLICY_URL` | Link to your privacy policy |
+| `DATABASE_URL` | PostgreSQL connection string — `postgresql://user:pass@host:5432/db` |
+| `REDIS_URL` | Redis connection string — `redis://localhost:6379` |
+| `JWT_SECRET` | Min 32-character random string — generate with `openssl rand -hex 32` |
+| `ABUSE_CONTACT_EMAIL` | Your abuse/CSAM contact email (shown in reports) |
+| `PRIVACY_POLICY_URL` | Link to your privacy policy page |
+| `APP_URL` | Full public URL of your deployment — `https://chat.example.com` |
 
-### Optional
+### Server
 
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3000` | HTTP server port |
-| `SERVE_STATIC` | `true` | Serve web client from backend |
-| `SESSION_TTL_DAYS` | `30` | Session lifetime |
-| `LOG_LEVEL` | `info` | error/warn/info/debug |
-| `LOG_DRIVER` | `json` | json/pretty/silent |
-| `STORAGE_DRIVER` | `local` | local/s3 |
-| `STORAGE_PATH` | `./uploads` | Local storage path |
-| `EMAIL_DRIVER` | `log` | log/smtp/ses/mailgun |
-| `APP_COMMUNITY_LABEL` | `Community` | Display name for communities |
-| `SENTRY_DSN` | — | Error tracking (optional) |
+| `HOST` | `0.0.0.0` | Bind address |
+| `NODE_ENV` | `production` | `development` / `production` / `test` |
+| `SERVE_STATIC` | `true` | Serve compiled web client at `/` |
+| `LOG_LEVEL` | `info` | `error` / `warn` / `info` / `debug` |
+| `LOG_DRIVER` | `json` | `json` / `pretty` / `silent` |
+
+### Authentication & Sessions
+
+| Variable | Default | Description |
+|---|---|---|
+| `JWT_SECRET` | — | **Required.** Min 32-char secret |
+| `ACCESS_TOKEN_TTL_MINUTES` | `15` | Access token lifetime |
+| `SESSION_TTL_DAYS` | `30` | Refresh token lifetime |
+| `AUTH_RATE_LIMIT_MAX` | `10` | Max auth attempts per window |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000` | Rate limit window (15 min) |
+
+### OAuth (optional)
+
+| Variable | Description |
+|---|---|
+| `OAUTH_GOOGLE_CLIENT_ID` | Google OAuth client ID |
+| `OAUTH_GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
+| `OAUTH_MICROSOFT_CLIENT_ID` | Microsoft OAuth client ID |
+| `OAUTH_MICROSOFT_CLIENT_SECRET` | Microsoft OAuth client secret |
+
+### Email
+
+| Variable | Default | Description |
+|---|---|---|
+| `EMAIL_DRIVER` | `log` | `log` (dev) / `smtp` / `ses` / `mailgun` |
+| `EMAIL_FROM` | — | Sender address, e.g. `noreply@example.com` |
+| `SMTP_HOST` | — | SMTP hostname |
+| `SMTP_PORT` | `587` | SMTP port |
+| `SMTP_USER` | — | SMTP username |
+| `SMTP_PASS` | — | SMTP password |
+
+### File Storage
+
+| Variable | Default | Description |
+|---|---|---|
+| `STORAGE_DRIVER` | `local` | `local` or `s3` |
+| `STORAGE_PATH` | `./uploads` | Local storage directory |
+| `STORAGE_MAX_FILE_SIZE` | `10485760` | Max upload size in bytes (default 10 MB) |
+| `STORAGE_BUCKET` | — | S3 bucket name (s3 driver) |
+| `STORAGE_ENDPOINT` | — | S3-compatible endpoint URL (s3 driver) |
+| `STORAGE_REGION` | `us-east-1` | S3 region (s3 driver) |
+| `STORAGE_ACCESS_KEY` | — | S3 access key (s3 driver) |
+| `STORAGE_SECRET_KEY` | — | S3 secret key (s3 driver) |
+
+### CSAM Detection (optional but strongly recommended for public deployments)
+
+Constellia supports PhotoDNA-compatible hash-matching APIs to detect CSAM in uploaded images.
+Without these variables, image scanning is disabled (appropriate only for private/trusted deployments).
+
+| Variable | Description |
+|---|---|
+| `CSAM_API_ENDPOINT` | URL of your PhotoDNA-compatible scanning API |
+| `CSAM_API_KEY` | API key for the scanning endpoint |
+
+Recommended providers:
+- [Microsoft PhotoDNA](https://www.microsoft.com/en-us/photodna)
+- [Project Arachnid](https://www.projectarachnid.ca/) (Canadian Centre for Child Protection)
+- [NCMEC CyberTipline API](https://www.missingkids.org/)
+
+### Admin Access
+
+| Variable | Description |
+|---|---|
+| `ADMIN_SECRET` | Optional secret for `x-admin-secret` header to access `/api/v1/admin/*` routes (CSAM report review). Generate with `openssl rand -hex 32`. |
+
+### Push Notifications (optional)
+
+| Variable | Description |
+|---|---|
+| `FCM_SERVER_KEY` | Firebase Cloud Messaging key (Android) |
+| `APNS_KEY_ID` | APNs key ID (iOS) |
+| `APNS_TEAM_ID` | Apple Team ID (iOS) |
+| `APNS_KEY_FILE` | Path to APNs .p8 key file (iOS) |
+
+### Observability (optional)
+
+| Variable | Description |
+|---|---|
+| `SENTRY_DSN` | Sentry error tracking DSN |
+
+### Customisation
+
+| Variable | Default | Description |
+|---|---|---|
+| `APP_COMMUNITY_LABEL` | `Community` | Display name for communities (e.g. `Server`, `Guild`) |
 | `AUTO_UPDATE_URL` | — | Desktop auto-update server URL |
+
+---
+
+## End-to-End Encryption
+
+E2E encryption for Direct Messages is **automatic** — no server configuration required.
+Keys are generated and stored client-side in IndexedDB. The server never sees plaintext DM content.
+
+Users can export an encrypted key backup from Account Settings → Encryption Keys. The backup is
+encrypted with a user-chosen passphrase using PBKDF2 (600,000 iterations) + AES-256-GCM.
+
+Channel messages are **not** E2E encrypted — they remain readable server-side to support moderation.
 
 ---
 
@@ -189,6 +286,18 @@ docker compose exec -T postgres psql -U constellia constellia < backup.sql
 
 Back up the directory specified in `STORAGE_PATH` (local driver) or
 use S3 versioning/replication (s3 driver).
+
+---
+
+## Upgrading
+
+```bash
+git pull
+docker compose build
+docker compose up -d
+```
+
+Prisma migrations run automatically on server startup. Always back up your database before upgrading.
 
 ---
 
