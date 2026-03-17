@@ -31,6 +31,7 @@ function AppShell() {
                 channelId={activeChannelId}
                 channelType={state.activeChannelType ?? "text"}
                 channelName={state.activeChannelName ?? activeChannelId}
+                description={state.activeChannelDescription}
               />
             ) : (
               <main id="main-content" className="main-content">
@@ -47,15 +48,16 @@ function AppShell() {
   );
 }
 
-function ActiveChannel({ channelId, channelType, channelName }: {
+function ActiveChannel({ channelId, channelType, channelName, description }: {
   channelId: string;
   channelType: string;
   channelName: string;
+  description?: string | null;
 }) {
   if (channelType === "voice") {
     return <VoiceChannel channelId={channelId} channelName={channelName} />;
   }
-  return <MessageArea channelId={channelId} channelName={channelName} />;
+  return <MessageArea channelId={channelId} channelName={channelName} description={description} />;
 }
 
 type Page = "login" | "register";

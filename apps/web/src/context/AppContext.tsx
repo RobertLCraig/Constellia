@@ -19,6 +19,7 @@ export interface AppState {
   activeChannelId: string | null;
   activeChannelName: string | null;
   activeChannelType: string | null;
+  activeChannelDescription: string | null;
   locale: string;
   dmView: boolean;
   theme: ThemeId;
@@ -32,7 +33,7 @@ type Action =
   | { type: "LOGIN"; auth: AuthState }
   | { type: "LOGOUT" }
   | { type: "SET_COMMUNITY"; id: string }
-  | { type: "SET_CHANNEL"; id: string | null; name?: string; channelType?: string }
+  | { type: "SET_CHANNEL"; id: string | null; name?: string; channelType?: string; description?: string | null }
   | { type: "SET_LOCALE"; locale: string }
   | { type: "SET_DM_VIEW"; dmView: boolean }
   | { type: "SET_THEME"; theme: ThemeId }
@@ -51,6 +52,7 @@ function reducer(state: AppState, action: Action): AppState {
         activeChannelId: null,
         activeChannelName: null,
         activeChannelType: null,
+        activeChannelDescription: null,
       };
     case "SET_COMMUNITY":
       return {
@@ -59,6 +61,7 @@ function reducer(state: AppState, action: Action): AppState {
         activeChannelId: null,
         activeChannelName: null,
         activeChannelType: null,
+        activeChannelDescription: null,
       };
     case "SET_CHANNEL":
       return {
@@ -66,6 +69,7 @@ function reducer(state: AppState, action: Action): AppState {
         activeChannelId: action.id,
         activeChannelName: action.name ?? null,
         activeChannelType: action.channelType ?? "text",
+        activeChannelDescription: action.description ?? null,
       };
     case "SET_LOCALE":
       return { ...state, locale: action.locale };
@@ -89,7 +93,7 @@ interface AppContextValue {
   login: (auth: AuthState) => void;
   logout: () => void;
   setActiveCommunity: (id: string) => void;
-  setActiveChannel: (id: string | null, name?: string, channelType?: string) => void;
+  setActiveChannel: (id: string | null, name?: string, channelType?: string, description?: string | null) => void;
   setLocale: (locale: string) => void;
   setDmView: (dmView: boolean) => void;
   setTheme: (theme: ThemeId) => void;
@@ -108,6 +112,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     activeChannelId: null,
     activeChannelName: null,
     activeChannelType: null,
+    activeChannelDescription: null,
     locale: localStorage.getItem("constellia_locale") ?? "en-GB",
     dmView: false,
     theme: (localStorage.getItem("constellia_theme") as ThemeId) ?? "dark",
@@ -138,8 +143,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "SET_COMMUNITY", id });
   };
   const setDmView = (dmView: boolean) => dispatch({ type: "SET_DM_VIEW", dmView });
-  const setActiveChannel = (id: string | null, name?: string, channelType?: string) =>
-    dispatch({ type: "SET_CHANNEL", id, name, channelType });
+  const setActiveChannel = (id: string | null, name?: string, channelType?: string, description?: string | null) =>
+    dispatch({ type: "SET_CHANNEL", id, name, channelType, description });
   const RTL_LOCALES = new Set(["ar", "he", "fa", "ur", "ps"]);
 
   const setLocale = (locale: string) => {

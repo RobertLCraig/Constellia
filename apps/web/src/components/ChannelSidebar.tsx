@@ -168,7 +168,7 @@ export function ChannelSidebar() {
               <button
                 className="channel-item"
                 aria-current={state.activeChannelId === ch.id ? "page" : undefined}
-                onClick={() => setActiveChannel(ch.id, ch.name, ch.type)}
+                onClick={() => setActiveChannel(ch.id, ch.name, ch.type, ch.description)}
               >
                 <span className="channel-hash" aria-hidden="true">{channelIcon(ch.type)}</span>
                 <span style={{ flex: 1, textAlign: "start" }}>{ch.name}</span>
