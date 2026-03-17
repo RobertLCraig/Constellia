@@ -63,14 +63,48 @@ Built as a modern alternative to Discord, Constellia provides real-time chat, fo
 ```bash
 git clone <repo-url> constellia
 cd constellia
-cp .env.example .env
-# Edit .env — set DATABASE_URL, REDIS_URL, JWT_SECRET, APP_URL
-docker compose -f docker-compose.dev.yml up
+cp .env.example .env          # Edit: DATABASE_URL, REDIS_URL, JWT_SECRET, APP_URL
+
+# Windows (PowerShell)
+./scripts/dev.ps1
+
+# macOS / Linux
+bash scripts/dev.sh
 ```
 
-App runs at **http://localhost:3000**. Migrations run automatically.
+Web client: **http://localhost:5173** &middot; API: **http://localhost:3000** &middot; Migrations run automatically on first start.
 
 For full deployment instructions see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
+## Demo Server — "Eternal Kingdom" WoW Guild
+
+The seed script creates a realistic WoW guild community with 17 channels, 7 members, and 50+ sample messages. It is seeded automatically on first `dev.ps1` / `dev.sh` run.
+
+### Demo Accounts
+
+| Account | Email | Password | Role |
+|---------|-------|----------|------|
+| **Guild Master** | `admin@example.com` | `dev-password-123` | Owner — full admin access |
+| Thrallmaster | `thrall@example.com` | `password123` | Fury Warrior — raid DPS |
+| Lightbringer | `light@example.com` | `password123` | Holy Paladin — healer |
+| ShadowAssassin | `shadow@example.com` | `password123` | Assassination Rogue — DPS |
+| Frostmage | `frost@example.com` | `password123` | Frost Mage — ranged DPS |
+| HolyPriest | `holy@example.com` | `password123` | Holy Priest — healer |
+| WildShaman | `wild@example.com` | `password123` | Enhancement Shaman — melee DPS |
+
+### Channel Layout
+
+| Category | Channels |
+|----------|----------|
+| **Admin** | `#announcements` `#guild-rules` `#roster` |
+| **Raiding** | `#raid-schedule` `#raid-tactics` `#raid-signups` `#loot-council` |
+| **Social** | `#general` `#introductions` `#media-showcase` `#off-topic` |
+| **Economy** | `#market-tips` `#crafting-services` `#trading` |
+| **Voice** | `#raid-voice` `#general-vc` `#afk-lounge` |
+
+See [docs/DEMO_GUILD_SERVER.md](docs/DEMO_GUILD_SERVER.md) for the full walkthrough.
 
 ---
 
@@ -82,7 +116,7 @@ For full deployment instructions see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 | Database | PostgreSQL 15 + Prisma ORM |
 | Real-time | WebSocket + Redis pub/sub |
 | Job queue | BullMQ |
-| Web client | React 18 + Vite |
+| Web client | React 19 + Vite 6 |
 | Mobile | React Native + Expo |
 | Desktop | Electron |
 | Monorepo | Turborepo + pnpm |
@@ -116,14 +150,13 @@ For full deployment instructions see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 | 5 | ✅ Complete | Voice channels (WebRTC), file attachments, link unfurling |
 | 6 | ✅ Complete | E2E encrypted DMs (Signal Protocol), key distribution, key backup |
 | 7 | ✅ Complete | Custom roles, moderation dashboard, audit log, CSAM detection |
-| 8 | Planned | Optional P2P architecture research |
+| 7.5 | ✅ Complete | UI/UX polish — message grouping, themes, sidebar hierarchy, voice participants |
+| 8A | 🔧 In Progress | Reactions, pinning, markdown rendering |
+| 8B | Planned | Full-text search, user presence/status |
+| 8C | Planned | Slowmode, auto-moderation, announcement channels |
+| 9 | Planned | Screen sharing, video calls, advanced threads |
 
----
-
-## Contributing
-
-Constellia welcomes contributions once the core architecture stabilises.
-Guidelines will be published before Phase 8.
+See [docs/FEATURE_COMPARISON.md](docs/FEATURE_COMPARISON.md) for full Discord parity analysis.
 
 ---
 
