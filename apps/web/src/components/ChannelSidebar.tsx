@@ -139,18 +139,13 @@ export function ChannelSidebar() {
         </div>
 
         {/* Channel list with drag-and-drop */}
-        <div
-          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.5rem 0.75rem 0.25rem" }}
-        >
-          <span style={{ fontSize: "0.6875rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-text-muted)" }}>
-            Channels
-          </span>
+        <div className="sidebar-section-header">
+          <span className="sidebar-section-title">Channels</span>
           {isOwner && (
             <button
-              className="btn btn-ghost"
+              className="btn btn-ghost sidebar-section-action"
               aria-label="Create channel"
               title="Create channel"
-              style={{ padding: "0.125rem 0.25rem", fontSize: "1rem", lineHeight: 1 }}
               onClick={() => setShowCreateChannel(true)}
             >
               +
