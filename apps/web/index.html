@@ -7,8 +7,26 @@
     <title>Constellia</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
-  <body>
+  <body style="margin:0;background:#1a1b26;color:#e2e8f0;font-family:system-ui,sans-serif">
     <div id="root"></div>
+    <noscript>
+      <div style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem;text-align:center">
+        <p>Constellia requires JavaScript to run. Please enable JavaScript in your browser.</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // Catch fatal module-loading errors that React ErrorBoundary cannot handle
+      window.addEventListener("error", function(e) {
+        if (document.getElementById("root").children.length > 0) return; // React rendered OK
+        document.getElementById("root").innerHTML =
+          '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;text-align:center">' +
+          '<h1 style="font-size:1.5rem;margin-bottom:1rem">Failed to load Constellia</h1>' +
+          '<pre style="max-width:40rem;white-space:pre-wrap;word-break:break-word;background:#13141f;padding:1rem;border-radius:0.5rem;font-size:0.875rem;color:#f87171;text-align:left">' +
+          (e.message || "Unknown error") + '</pre>' +
+          '<p style="margin-top:1rem;font-size:0.875rem;color:#a0aec0">Try: <code>dev.ps1 -Clean -Rebuild</code> or check the browser console (F12)</p>' +
+          '</div>';
+      });
+    </script>
   </body>
 </html>
