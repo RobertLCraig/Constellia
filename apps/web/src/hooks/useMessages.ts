@@ -6,7 +6,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { api, type ApiResponse } from "../lib/api";
 import { wsClient } from "../lib/ws";
-import { ServerEvent } from "@constellia/shared";
+import { ServerEvent, ClientEvent } from "@constellia/shared";
 import { joinChannel } from "@constellia/api-client";
 
 export interface MessageAttachment {
@@ -69,13 +69,15 @@ export function useMessages(channelId: string | null) {
     setOldestId(null);
     void load();
 
-    // Join channel topic for real-time events
-    joinChannel(wsClient, channelId);
-
+    // Register WS handlers BEFORE joinChannel to prevent race condition
     const handleNew = (payload: unknown) => {
-      const { message, community_id: _ } = payload as { message: Message; community_id: string };
+      const { message } = payload as { message: Message; community_id: string };
       if (message.channel_id !== channelRef.current) return;
-      setMessages((prev) => [...prev, message]);
+      // Deduplicate — message may arrive via both channel and community topics
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === message.id)) return prev;
+        return [...prev, message];
+      });
     };
 
     const handleUpdated = (payload: unknown) => {
@@ -94,10 +96,23 @@ export function useMessages(channelId: string | null) {
     const unsubUpd = wsClient.on(ServerEvent.MESSAGE_UPDATED, handleUpdated);
     const unsubDel = wsClient.on(ServerEvent.MESSAGE_DELETED, handleDeleted);
 
+    // NOW join channel topic (handlers already registered)
+    joinChannel(wsClient, channelId);
+
+    // Re-join on reconnect so channel subscription is restored
+    const unsubReconnect = wsClient.on("_connected", () => {
+      joinChannel(wsClient, channelId);
+    });
+
     return () => {
       unsubNew();
       unsubUpd();
       unsubDel();
+      unsubReconnect();
+      // Tell server to clean up channel subscription
+      if (wsClient.isConnected()) {
+        wsClient.send({ event: ClientEvent.CHANNEL_LEAVE, payload: { channel_id: channelId } });
+      }
     };
   }, [channelId, load]);
 
@@ -107,9 +122,19 @@ export function useMessages(channelId: string | null) {
 
   const sendMessage = async (content: string, attachmentIds?: string[]): Promise<void> => {
     if (!channelId) return;
-    await api.post(`/api/v1/channels/${channelId}/messages`, {
-      content,
-      ...(attachmentIds?.length ? { attachment_ids: attachmentIds } : {}),
+    const res = await api.post<ApiResponse<{ message: Message }>>(
+      `/api/v1/channels/${channelId}/messages`,
+      {
+        content,
+        ...(attachmentIds?.length ? { attachment_ids: attachmentIds } : {}),
+      },
+    );
+    // Optimistically add the message from the REST response so the sender
+    // sees it immediately — dedup in handleNew prevents double-add from WS.
+    const message = res.data.message;
+    setMessages((prev) => {
+      if (prev.some((m) => m.id === message.id)) return prev;
+      return [...prev, message];
     });
   };
 

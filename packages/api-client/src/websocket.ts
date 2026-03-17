@@ -162,3 +162,8 @@ export function sendTypingStop(client: ConstelliaWebSocket, channelId: string): 
 export function joinChannel(client: ConstelliaWebSocket, channelId: string): void {
   client.send({ event: ClientEvent.CHANNEL_JOIN, payload: { channel_id: channelId } });
 }
+
+/** Convenience: leave a channel topic, cleaning up the server-side subscription. */
+export function leaveChannel(client: ConstelliaWebSocket, channelId: string): void {
+  client.send({ event: ClientEvent.CHANNEL_LEAVE, payload: { channel_id: channelId } });
+}

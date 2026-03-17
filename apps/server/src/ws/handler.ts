@@ -57,6 +57,8 @@ export async function handleWebSocketConnection(
   logger.info({ event: "ws.connect", request_id: requestId }, "WebSocket connected");
 
   const unsubscribers: Array<() => void> = [];
+  // Track per-channel subscriptions separately so CHANNEL_LEAVE can selectively unsubscribe
+  const channelSubs = new Map<string, () => void>();
 
   function send(event: string, payload: unknown): void {
     if (socket.readyState === socket.OPEN) {
@@ -142,6 +144,9 @@ export async function handleWebSocketConnection(
           const payload = parsed.payload as { channel_id?: string };
           if (!payload?.channel_id) return;
 
+          // Already subscribed — skip duplicate
+          if (channelSubs.has(payload.channel_id)) break;
+
           // Verify user is a member of the channel's community before subscribing
           const joinChannel = await prisma.channel.findFirst({
             where: { id: payload.channel_id, deleted_at: null },
@@ -154,12 +159,23 @@ export async function handleWebSocketConnection(
           });
           if (!joinMember) return;
 
-          unsubscribers.push(
-            await subscribe(channelTopic(payload.channel_id), (message) => {
-              const msg = message as { event: string; payload: unknown };
-              send(msg.event, msg.payload);
-            }),
-          );
+          const unsub = await subscribe(channelTopic(payload.channel_id), (message) => {
+            const msg = message as { event: string; payload: unknown };
+            send(msg.event, msg.payload);
+          });
+          channelSubs.set(payload.channel_id, unsub);
+          break;
+        }
+
+        case ClientEvent.CHANNEL_LEAVE: {
+          const payload = parsed.payload as { channel_id?: string };
+          if (!payload?.channel_id) return;
+
+          const unsub = channelSubs.get(payload.channel_id);
+          if (unsub) {
+            unsub();
+            channelSubs.delete(payload.channel_id);
+          }
           break;
         }
 
@@ -261,6 +277,8 @@ export async function handleWebSocketConnection(
   socket.on("close", () => {
     void (async () => {
       for (const unsub of unsubscribers) unsub();
+      for (const unsub of channelSubs.values()) unsub();
+      channelSubs.clear();
       await clearPresence(userId);
 
       // Remove from all voice channels and notify remaining participants
