@@ -77,6 +77,7 @@ services:
     environment:
       VITE_API_URL: http://localhost:3000
       VITE_WS_URL: ws://localhost:3000
+      VITE_DEV_PROXY_TARGET: http://server:3000
     depends_on:
       - server
     restart: unless-stopped

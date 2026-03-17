@@ -7,7 +7,9 @@ import fp from "fastify-plugin";
 import { redis } from "../lib/redis.js";
 
 const redisPlugin: FastifyPluginAsync = async (fastify) => {
-  await redis.connect();
+  if (redis.status === "wait") {
+    await redis.connect();
+  }
   fastify.decorate("redis", redis);
   fastify.addHook("onClose", async () => {
     await redis.quit();

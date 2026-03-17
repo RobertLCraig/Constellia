@@ -28,6 +28,7 @@ const authPlugin: FastifyPluginAsync = async (fastify) => {
         request.userId = payload.sub;
       } catch {
         unauthorized(reply, "AUTH_TOKEN_EXPIRED");
+        return;
       }
     },
   );

@@ -33,13 +33,15 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // In Docker, the server is at "server:3000" via compose networking.
+    // Outside Docker, it's at "localhost:3000". The env var allows overriding.
     proxy: {
       "/api": {
-        target: "http://localhost:3000",
+        target: process.env.VITE_DEV_PROXY_TARGET ?? "http://localhost:3000",
         changeOrigin: true,
       },
       "/ws": {
-        target: "ws://localhost:3000",
+        target: process.env.VITE_DEV_PROXY_TARGET?.replace("http", "ws") ?? "ws://localhost:3000",
         ws: true,
       },
     },

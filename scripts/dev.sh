@@ -84,6 +84,9 @@ if [ "$CLEAN" -eq 1 ]; then
     docker image prune -f >/dev/null
     ok "Pruned dangling Docker images"
   fi
+
+  docker builder prune -f >/dev/null 2>&1 || true
+  ok "Pruned Docker build cache"
 fi
 
 # ── First-time detection ──────────────────────────────────────────────────────
@@ -102,7 +105,12 @@ fi
 step "Starting Constellia dev stack..."
 
 UP_FLAGS=""
-[ "$REBUILD" -eq 1 ] && UP_FLAGS="--build"
+if [ "$REBUILD" -eq 1 ] && [ "$CLEAN" -eq 1 ]; then
+  # --renew-anon-volumes recreates node_modules volumes from the fresh image
+  UP_FLAGS="--build --renew-anon-volumes"
+elif [ "$REBUILD" -eq 1 ]; then
+  UP_FLAGS="--build"
+fi
 
 echo "  Running: $COMPOSE up -d $UP_FLAGS"
 # shellcheck disable=SC2086
@@ -131,8 +139,8 @@ if [ "$READY" -eq 1 ]; then
   echo "  │  Health      →  http://localhost:3000/health          │"
   if [ "$FIRST_RUN" -eq 1 ]; then
     echo "  ├──────────────────────────────────────────────────────┤"
-    echo "  │  Default login:  admin@enhanceify.co.uk              │"
-    echo "  │  Password:       dev-password-change-in-production   │"
+    echo "  │  Default login:  admin@example.com                     │"
+    echo "  │  Password:       dev-password-123                     │"
   fi
   echo "  └──────────────────────────────────────────────────────┘"
 else
