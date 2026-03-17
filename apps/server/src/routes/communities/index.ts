@@ -12,6 +12,7 @@
 
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { MemberRole } from "@constellia/shared";
 import { prisma } from "../../lib/prisma.js";
 import { requireMembership, requireOwner, PermissionError } from "../../lib/permissions.js";
 import { ok, created, err, forbidden, notFound } from "../../lib/response.js";
@@ -65,7 +66,11 @@ const communityRoutes: FastifyPluginAsync = async (fastify) => {
   // ── List communities for authenticated user ──
   fastify.get("/", { preHandler }, async (request, reply) => {
     const memberships = await prisma.communityMember.findMany({
-      where: { user_id: request.userId, deleted_at: null },
+      where: {
+        user_id: request.userId,
+        deleted_at: null,
+        community: { deleted_at: null },
+      },
       include: {
         community: {
           select: {
@@ -81,7 +86,6 @@ const communityRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     const communities = memberships
-      .filter((m) => m.community.deleted_at === undefined)
       .map((m) => ({
         ...m.community,
         role: m.role,

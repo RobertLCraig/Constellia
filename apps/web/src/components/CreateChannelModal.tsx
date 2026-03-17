@@ -69,7 +69,8 @@ export function CreateChannelModal({ open, onClose, communityId, onCreated }: Pr
             onChange={(e) => setType(e.target.value)}
           >
             <option value="text"># Text channel</option>
-            <option value="forum">📋 Forum channel</option>
+            <option value="voice">Voice channel</option>
+            <option value="forum">Forum channel</option>
           </select>
         </div>
 
