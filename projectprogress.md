@@ -7,11 +7,11 @@
 
 ## Current Focus
 
-- **Active Phase:** Phase 6 — End-to-End Encryption
-- **Active Task:** Phase 5 complete; ready for Phase 6
-- **Worker:** Antigravity (Step 120+)
-- **Started:** 2026-03-16 11:15
-- **Last Completed:** Task 1.12 (Full Metrics), Task 2.3 (en-US support)
+- **Active Phase:** Phase 5-7 Refinement — UX, Stability, Bug Fixes
+- **Active Task:** UI/UX Improvements & Real-time Messaging Fixes
+- **Worker:** Claude (Opus 4.6)
+- **Started:** 2026-03-17 00:26
+- **Last Completed:** Message grouping, theme system, real-time messaging race condition fix, sidebar visual hierarchy, channel descriptions, voice participant tracking
 
 ---
 
@@ -174,6 +174,86 @@
 ## Phase 8 — Optional P2P Architecture
 
 - [ ] Research phase — no design decisions until Phase 7 complete
+
+---
+
+## Recent Improvements (March 2026 Session)
+
+### UI/UX Polish & Bug Fixes
+
+- [x] **Message Grouping with Date Dividers**
+  - Commit: `feat: implement message grouping with date dividers and smart timestamps` (a4272d1)
+  - Groups consecutive messages from same author (hides avatar/metadata repeat)
+  - Shows timestamps only on hover for grouped messages
+  - Smart date dividers ("Today"/"Yesterday"/specific date)
+  - Reduces visual clutter in busy channels
+
+- [x] **Theme, Font, & Font Size System**
+  - Commit: `feat: implement theme, font, and font size system with user preferences` (cc3569e)
+  - Added 4 themes: dark, light, high-contrast-dark, high-contrast-light
+  - Added 5 fonts: system, inter, opendyslexic, atkinson, monospace
+  - Added 4 font sizes: small, medium, large, extra-large
+  - All preferences persisted to localStorage with defaults
+  - Theme colors applied via CSS custom properties to :root
+  - Moved language selector to AccountPanel appearance settings
+
+- [x] **Real-time Messaging Race Condition Fix**
+  - Commit: `fix: resolve real-time messaging race condition and add channel cleanup` (c3928de)
+  - Register WebSocket handlers BEFORE joinChannel() to prevent message loss
+  - Implement message deduplication across channel and community topics
+  - Add optimistic message append from REST response
+  - Add reconnect handler to restore channel subscription on connection recovery
+  - Send CHANNEL_LEAVE on cleanup for proper unsubscription
+
+- [x] **Error Boundary & HTML Error Handling**
+  - Commit: `feat: add error boundary, voice channel option, and fix community soft-delete filtering` (f7d32f1)
+  - Commit: `chore: add HTML error handling and fallback display` (b7d96fe)
+  - React ErrorBoundary component for render errors
+  - Global script error handler for module-loading failures
+  - <noscript> fallback for JavaScript-disabled browsers
+
+- [x] **Sidebar Visual Hierarchy Improvements**
+  - Commit: `feat: improve sidebar visual hierarchy with better styling and hover states` (b010772)
+  - New `.sidebar-section-header` CSS classes for section titles
+  - Enhanced channel item hover states (higher opacity backgrounds)
+  - Improved icon visibility on hover with opacity transitions
+  - Active channel item has stronger background and inset shadow
+  - Better visual separation between sections
+
+- [x] **Channel Description Display**
+  - Commit: `feat: display channel description in message area header` (6aa7338)
+  - Commit: `feat: wire channel description through component hierarchy` (9bc9d6d)
+  - Channel description shown below channel name in topbar
+  - Description flows through AppContext state from ChannelSidebar
+  - Enhanced channel header with flex layout for name + description
+  - Muted text color for description with proper text wrapping
+
+- [x] **Voice Participant Tracking Enhancement**
+  - Commit: `feat: enhance voice participant tracking with improved styling and UX` (95641a5)
+  - Color-coded avatars (red=muted, blue=active)
+  - Larger avatars (1.75rem) for better visibility
+  - "No other participants" message when list is empty
+  - Better participant identification with extended userID display
+  - Hover states for participant items
+  - Improved muted indicator with background color
+
+### Infrastructure & Bug Fixes
+
+- [x] **Development Infrastructure Improvements**
+  - Commit: `chore: improve dev infrastructure and fix connection handling` (6723d1d)
+  - Docker builder cache pruning in dev scripts
+  - --renew-anon-volumes flag for fresh builds
+  - Redis connection status check to prevent double-connect
+  - Auth middleware return statement fix
+  - Vite proxy target environment variable support for Docker
+
+- [x] **Component & API Refactoring**
+  - Commit: `refactor: improve API, WebSocket usage, and component organization` (78f1417)
+  - Email service singleton pattern for better encapsulation
+  - Added PUT method to API client
+  - WebSocket usage consistency (wsClient vs getWsClient)
+  - LanguageSelector moved to AccountPanel from ChannelSidebar
+  - Voice channel icon (🔊) support in channel list
 
 ---
 
