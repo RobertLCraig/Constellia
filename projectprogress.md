@@ -171,9 +171,86 @@
 - [x] CSAM detection API integration
   - Notes: `scanAttachment()` called async (non-blocking) after upload. Submits image to `CSAM_API_ENDPOINT` (PhotoDNA-compatible). On match: deletes from storage, soft-deletes attachment, creates `CsamReport`. Admin review at `/api/v1/admin/csam-reports` (guarded by `x-admin-secret` header). No-op if env vars not set.
 
-## Phase 8 — Optional P2P Architecture
+## Phase 8A — Core Interaction Features
 
-- [ ] Research phase — no design decisions until Phase 7 complete
+> **Goal:** Close the biggest UX gaps vs Discord — reactions, pinning, and rich text rendering.
+
+- [ ] **Task 8A.1** — Message Reactions (Emoji)
+  - Schema: `MessageReaction` model (user_id, message_id, emoji varchar(32), created_at, unique user+message+emoji)
+  - Migration: `npx prisma migrate dev --name add_message_reactions`
+  - Events: `REACTION_ADD` (client), `REACTION_REMOVE` (client), `MESSAGE_REACTION_ADDED` (server), `MESSAGE_REACTION_REMOVED` (server)
+  - Routes: `PUT /api/v1/channels/:channelId/messages/:messageId/reactions/:emoji` (add), `DELETE …/:emoji` (remove), `GET …/reactions` (list)
+  - Permission: `READ_MESSAGES` required
+  - Web: reaction bar below messages, emoji picker popup, reaction count chips, click-to-toggle
+  - Broadcast: via channel + community topics
+
+- [ ] **Task 8A.2** — Message Pinning
+  - Schema: add `pinned_at DateTime?` and `pinned_by String?` to Message model
+  - Migration: `npx prisma migrate dev --name add_message_pinning`
+  - Events: `MESSAGE_PINNED` (server), `MESSAGE_UNPINNED` (server)
+  - Routes: `POST /api/v1/channels/:channelId/messages/:messageId/pin`, `DELETE …/pin`, `GET /api/v1/channels/:channelId/pins`
+  - Permission: `MANAGE_MESSAGES` required
+  - Web: pin icon in message actions, pinned messages drawer in channel header, pin count badge
+  - Audit: write audit log on pin/unpin
+
+- [ ] **Task 8A.3** — Markdown Rendering
+  - Library: use `marked` (lightweight, XSS-safe with `marked.setOptions({ sanitize: true })`) or a custom parser
+  - Scope: **bold**, *italic*, ~~strikethrough~~, `inline code`, ```code blocks```, > blockquotes, [links](url), bullet lists
+  - Web: replace raw `<p>` in MessageContent with parsed Markdown output
+  - Sanitize: DOMPurify on rendered HTML to prevent XSS
+  - CSS: add `.message-content code`, `.message-content pre`, `.message-content blockquote` styles
+
+## Phase 8B — Discovery & Status
+
+> **Goal:** Full-text search and richer presence for community awareness.
+
+- [ ] **Task 8B.1** — Full-Text Message Search
+  - Schema: add PostgreSQL GIN index on `message.content` using `pg_trgm` extension
+  - Migration: raw SQL `CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE INDEX … ON "Message" USING gin (content gin_trgm_ops);`
+  - Route: `GET /api/v1/channels/:channelId/messages/search?q=<query>&limit=25&before=<cursor>`
+  - Permission: `READ_MESSAGES` on channel
+  - Response: messages with matching content, sorted by relevance then date
+  - Web: search icon in channel header → slide-down search bar → results list with "jump to message"
+
+- [ ] **Task 8B.2** — User Status & Rich Presence
+  - Schema: add `status_text String?` and `status_emoji String?` to User model
+  - Routes: `PATCH /api/v1/account/status` (set custom status text+emoji)
+  - Existing: presence.ts already handles online/idle/offline via Redis + WS heartbeat
+  - Events: extend PRESENCE_CHANGED payload to include status_text + status_emoji
+  - Web: status dot on avatars (green/yellow/gray), custom status display in member list, status setter in account panel
+
+## Phase 8C — Moderation Enhancements
+
+> **Goal:** Catch-up on Discord's moderation tooling — slowmode and auto-mod rules.
+
+- [ ] **Task 8C.1** — Slowmode Per-Channel
+  - Schema: add `slowmode_seconds Int @default(0)` to Channel model
+  - Route: `PATCH /api/v1/communities/:communityId/channels/:channelId` (existing; add slowmode_seconds field)
+  - Enforcement: in message POST handler, check Redis key `slowmode:{channelId}:{userId}` — if exists, reject with 429 + retry_after
+  - On send: `SET slowmode:{channelId}:{userId} 1 EX {slowmode_seconds}`
+  - Permission: owner/moderator exempt from slowmode
+  - Web: slowmode indicator in message input ("Slowmode: 1 message per 30s"), countdown timer
+  - Settings: dropdown in channel settings (Off, 5s, 10s, 15s, 30s, 60s, 120s, 300s, 600s)
+
+- [ ] **Task 8C.2** — Auto-Moderation Rules
+  - Schema: `AutoModRule` model (id, community_id, name, type enum(KEYWORD_FILTER, SPAM_DETECT, INVITE_LINKS), trigger_config JSON, action enum(DELETE, ALERT, MUTE), enabled, created_by, created_at)
+  - Routes: CRUD at `/api/v1/communities/:id/automod-rules`
+  - Enforcement: middleware hook in message POST handler — before save, run all enabled rules for community
+  - KEYWORD_FILTER: regex/glob match on content → delete + audit log
+  - SPAM_DETECT: rate check (>N messages in M seconds from same user) → alert moderators
+  - INVITE_LINKS: detect discord.gg / other invite URLs → delete or flag
+  - Web: AutoMod tab in ModerationModal, rule builder UI, test input field
+  - Audit: all auto-mod actions logged to audit log with rule_id reference
+
+## Phase 9 — Advanced Media & Threads (Future)
+
+> **Goal:** Close remaining Discord parity gaps and explore P2P architecture.
+
+- [ ] **Task 9.1** — Screen Sharing (WebRTC getDisplayMedia)
+- [ ] **Task 9.2** — Video Channels
+- [ ] **Task 9.3** — Advanced Threads (inline thread creation from any message)
+- [ ] **Task 9.4** — Announcement Channels (broadcast-only, cross-post)
+- [ ] **Task 9.5** — P2P Architecture Research
 
 ---
 
