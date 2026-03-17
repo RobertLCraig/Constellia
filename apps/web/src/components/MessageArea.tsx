@@ -248,6 +248,8 @@ function MessageRow({
   channelId,
   onEdit,
   onDelete,
+  showAuthor = true,
+  showGroupSpacing = false,
 }: {
   message: Message;
   isOwn: boolean;
@@ -255,6 +257,8 @@ function MessageRow({
   channelId: string;
   onEdit: (messageId: string, newContent: string) => Promise<void>;
   onDelete: (messageId: string) => Promise<void>;
+  showAuthor?: boolean;
+  showGroupSpacing?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(message.content);
@@ -299,24 +303,33 @@ function MessageRow({
   return (
     <>
       <article
-        className={`message-row${isOwn ? " message-row--own" : ""}`}
+        className={`message-row${isOwn ? " message-row--own" : ""}${showGroupSpacing ? " message-row--grouped" : ""}`}
         aria-label={`Message from ${message.author.display_name ?? message.author.username}`}
       >
-        <div className="message-avatar" aria-hidden="true"
-          style={{ backgroundColor: isOwn ? "var(--color-accent)" : undefined }}>
-          {initials}
-        </div>
-        <div className="message-body">
-          <div className="message-meta">
-            <span className="message-author">{message.author.display_name ?? message.author.username}</span>
-            <time className="message-time" dateTime={message.created_at}>{time}</time>
-            {message.edited_at && (
-              <button className="message-edited-badge" onClick={() => setShowHistory(true)}
-                aria-label="Edited — view history" title="Edited">
-                edited
-              </button>
-            )}
+        {showAuthor ? (
+          <div className="message-avatar" aria-hidden="true"
+            style={{ backgroundColor: isOwn ? "var(--color-accent)" : undefined }}>
+            {initials}
           </div>
+        ) : (
+          <div className="message-avatar-spacer" aria-hidden="true" />
+        )}
+        <div className="message-body">
+          {showAuthor && (
+            <div className="message-meta">
+              <span className="message-author">{message.author.display_name ?? message.author.username}</span>
+              <time className="message-time" dateTime={message.created_at}>{time}</time>
+              {message.edited_at && (
+                <button className="message-edited-badge" onClick={() => setShowHistory(true)}
+                  aria-label="Edited — view history" title="Edited">
+                  edited
+                </button>
+              )}
+            </div>
+          )}
+          {!showAuthor && (
+            <time className="message-time-only" dateTime={message.created_at} title={new Date(message.created_at).toLocaleString()}>{time}</time>
+          )}
 
           {editing ? (
             <div className="message-edit-form">
@@ -394,6 +407,52 @@ export function MessageArea({
     bottomRef.current?.scrollIntoView({ behavior: "instant" });
   }, [channelId]);
 
+  // Group consecutive messages from same user
+  const groupedMessages: Array<{ messages: Message[]; author: Message["author"]; date: string }> = [];
+  let currentGroup: Message[] | null = null;
+  let currentAuthorId: string | null = null;
+  let currentDate: string | null = null;
+
+  for (const msg of messages) {
+    const msgDate = new Date(msg.created_at).toLocaleDateString();
+    const isNewAuthor = msg.author_id !== currentAuthorId;
+    const isNewDate = msgDate !== currentDate;
+
+    if (isNewAuthor || isNewDate || !currentGroup) {
+      if (currentGroup) {
+        groupedMessages.push({
+          messages: currentGroup,
+          author: currentGroup[0]!.author,
+          date: currentDate!,
+        });
+      }
+      currentGroup = [msg];
+      currentAuthorId = msg.author_id;
+      currentDate = msgDate;
+    } else {
+      currentGroup.push(msg);
+    }
+  }
+  if (currentGroup) {
+    groupedMessages.push({
+      messages: currentGroup,
+      author: currentGroup[0]!.author,
+      date: currentDate!,
+    });
+  }
+
+  // Format date display
+  const formatDateDivider = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    if (date.toLocaleDateString() === today.toLocaleDateString()) return "Today";
+    if (date.toLocaleDateString() === yesterday.toLocaleDateString()) return "Yesterday";
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: date.getFullYear() !== today.getFullYear() ? "numeric" : undefined });
+  };
+
   return (
     <section className="main-content" aria-label={`#${channelName} messages`}>
       <div className="channel-topbar" aria-label={`Channel: ${channelName}`}>
@@ -414,16 +473,25 @@ export function MessageArea({
           </button>
         )}
 
-        {messages.map((msg) => (
-          <MessageRow
-            key={msg.id}
-            message={msg}
-            isOwn={msg.author_id === currentUser?.id}
-            canManage={isOwner || isModerator}
-            channelId={channelId}
-            onEdit={editMessage}
-            onDelete={deleteMessage}
-          />
+        {groupedMessages.map((group, groupIdx) => (
+          <div key={`${group.date}-${group.author.id}`}>
+            {groupIdx === 0 || groupedMessages[groupIdx - 1]!.date !== group.date ? (
+              <div className="message-date-divider">{formatDateDivider(group.date)}</div>
+            ) : null}
+            {group.messages.map((msg, msgIdx) => (
+              <MessageRow
+                key={msg.id}
+                message={msg}
+                isOwn={msg.author_id === currentUser?.id}
+                canManage={isOwner || isModerator}
+                channelId={channelId}
+                onEdit={editMessage}
+                onDelete={deleteMessage}
+                showAuthor={msgIdx === 0}
+                showGroupSpacing={msgIdx > 0}
+              />
+            ))}
+          </div>
         ))}
 
         {messages.length === 0 && !loading && (
