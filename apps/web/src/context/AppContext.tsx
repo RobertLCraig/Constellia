@@ -8,6 +8,8 @@ import { createContext, useContext, useReducer, useEffect, type ReactNode } from
 import { type AuthState, type AuthUser, loadAuthState, applyAuthState, clearAuthState } from "../store/auth";
 import { setAccessToken } from "../lib/api";
 import { connectWs } from "../lib/ws";
+import { themes, type ThemeId } from "@constellia/theme";
+import { fonts, type FontId, fontSizeScales, type FontSizeId } from "@constellia/theme";
 
 // ── State ────────────────────────────────────────────────────────────────────
 
@@ -19,6 +21,9 @@ export interface AppState {
   activeChannelType: string | null;
   locale: string;
   dmView: boolean;
+  theme: ThemeId;
+  font: FontId;
+  fontSize: FontSizeId;
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────────
@@ -29,7 +34,10 @@ type Action =
   | { type: "SET_COMMUNITY"; id: string }
   | { type: "SET_CHANNEL"; id: string | null; name?: string; channelType?: string }
   | { type: "SET_LOCALE"; locale: string }
-  | { type: "SET_DM_VIEW"; dmView: boolean };
+  | { type: "SET_DM_VIEW"; dmView: boolean }
+  | { type: "SET_THEME"; theme: ThemeId }
+  | { type: "SET_FONT"; font: FontId }
+  | { type: "SET_FONT_SIZE"; fontSize: FontSizeId };
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -63,6 +71,12 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, locale: action.locale };
     case "SET_DM_VIEW":
       return { ...state, dmView: action.dmView };
+    case "SET_THEME":
+      return { ...state, theme: action.theme };
+    case "SET_FONT":
+      return { ...state, font: action.font };
+    case "SET_FONT_SIZE":
+      return { ...state, fontSize: action.fontSize };
     default:
       return state;
   }
@@ -78,6 +92,9 @@ interface AppContextValue {
   setActiveChannel: (id: string | null, name?: string, channelType?: string) => void;
   setLocale: (locale: string) => void;
   setDmView: (dmView: boolean) => void;
+  setTheme: (theme: ThemeId) => void;
+  setFont: (font: FontId) => void;
+  setFontSize: (fontSize: FontSizeId) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -93,6 +110,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     activeChannelType: null,
     locale: localStorage.getItem("constellia_locale") ?? "en-GB",
     dmView: false,
+    theme: (localStorage.getItem("constellia_theme") as ThemeId) ?? "dark",
+    font: (localStorage.getItem("constellia_font") as FontId) ?? "system",
+    fontSize: (localStorage.getItem("constellia_font_size") as FontSizeId) ?? "medium",
   });
 
   // Restore WS connection on page load if already logged in
@@ -125,10 +145,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setLocale = (locale: string) => {
     localStorage.setItem("constellia_locale", locale);
     dispatch({ type: "SET_LOCALE", locale });
-    // Update html[dir] and html[lang] for RTL/LTR layout
     const lang = locale.split("-")[0] ?? locale;
     document.documentElement.lang = locale;
     document.documentElement.dir = RTL_LOCALES.has(lang) ? "rtl" : "ltr";
+  };
+
+  const setTheme = (theme: ThemeId) => {
+    localStorage.setItem("constellia_theme", theme);
+    dispatch({ type: "SET_THEME", theme });
+  };
+
+  const setFont = (font: FontId) => {
+    localStorage.setItem("constellia_font", font);
+    dispatch({ type: "SET_FONT", font });
+  };
+
+  const setFontSize = (fontSize: FontSizeId) => {
+    localStorage.setItem("constellia_font_size", fontSize);
+    dispatch({ type: "SET_FONT_SIZE", fontSize });
   };
 
   // Apply direction on initial load
@@ -138,8 +172,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = RTL_LOCALES.has(lang) ? "rtl" : "ltr";
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Apply theme, font, and font size to :root CSS variables
+  useEffect(() => {
+    const root = document.documentElement;
+    const themeDef = themes[state.theme];
+    if (themeDef) {
+      for (const [prop, value] of Object.entries(themeDef.variables)) {
+        root.style.setProperty(prop, value);
+      }
+    }
+    // Override font family if not using theme default
+    const fontDef = fonts[state.font];
+    if (fontDef) {
+      root.style.setProperty("--font-family", fontDef.cssValue);
+    }
+    // Apply font size scale
+    const scale = fontSizeScales[state.fontSize];
+    if (scale) {
+      root.style.fontSize = `calc(16px * ${scale})`;
+    }
+  }, [state.theme, state.font, state.fontSize]);
+
   return (
-    <AppContext.Provider value={{ state, login, logout, setActiveCommunity, setActiveChannel, setLocale, setDmView }}>
+    <AppContext.Provider value={{ state, login, logout, setActiveCommunity, setActiveChannel, setLocale, setDmView, setTheme, setFont, setFontSize }}>
       {children}
     </AppContext.Provider>
   );

@@ -9,6 +9,8 @@ import { api, type ApiResponse } from "../lib/api";
 import { useApp, useCurrentUser } from "../context/AppContext";
 import { exportKeyBackup, importKeyBackup } from "../lib/keyBackup";
 import { hasKeyBundle } from "../lib/e2e";
+import type { ThemeId, FontId } from "@constellia/theme";
+import { LanguageSelector } from "./LanguageSelector";
 
 interface ExportJob {
   id: string;
@@ -25,8 +27,30 @@ interface Props {
   onClose: () => void;
 }
 
+const themeOptions: { id: ThemeId; label: string }[] = [
+  { id: "dark", label: "Dark" },
+  { id: "light", label: "Light" },
+  { id: "high-contrast-dark", label: "High Contrast Dark" },
+  { id: "high-contrast-light", label: "High Contrast Light" },
+];
+
+const fontOptions: { id: FontId; label: string }[] = [
+  { id: "system", label: "System Default" },
+  { id: "inter", label: "Inter" },
+  { id: "opendyslexic", label: "OpenDyslexic" },
+  { id: "atkinson", label: "Atkinson Hyperlegible" },
+  { id: "monospace", label: "Monospace" },
+];
+
+const fontSizeOptions = [
+  { id: "small", label: "Small" },
+  { id: "medium", label: "Medium" },
+  { id: "large", label: "Large" },
+  { id: "extra-large", label: "Extra Large" },
+];
+
 export function AccountPanel({ open, onClose }: Props) {
-  const { logout } = useApp();
+  const { logout, state, setTheme, setFont, setFontSize } = useApp();
   const user = useCurrentUser();
   const [exportJobs, setExportJobs] = useState<ExportJob[]>([]);
   const [requesting, setRequesting] = useState(false);
@@ -174,6 +198,55 @@ export function AccountPanel({ open, onClose }: Props) {
                 @{user?.username}
               </div>
             </div>
+          </section>
+
+          {/* Appearance */}
+          <section className="panel-section panel-section--bordered">
+            <h3 className="panel-section-title">Appearance</h3>
+
+            <div className="settings-field">
+              <label htmlFor="theme-select" className="settings-label">Theme</label>
+              <select
+                id="theme-select"
+                className="settings-select"
+                value={state.theme}
+                onChange={(e) => setTheme(e.target.value as ThemeId)}
+              >
+                {themeOptions.map((t) => (
+                  <option key={t.id} value={t.id}>{t.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="settings-field">
+              <label htmlFor="font-select" className="settings-label">Font</label>
+              <select
+                id="font-select"
+                className="settings-select"
+                value={state.font}
+                onChange={(e) => setFont(e.target.value as FontId)}
+              >
+                {fontOptions.map((f) => (
+                  <option key={f.id} value={f.id}>{f.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="settings-field">
+              <label htmlFor="font-size-select" className="settings-label">Font Size</label>
+              <select
+                id="font-size-select"
+                className="settings-select"
+                value={state.fontSize}
+                onChange={(e) => setFontSize(e.target.value as "small" | "medium" | "large" | "extra-large")}
+              >
+                {fontSizeOptions.map((s) => (
+                  <option key={s.id} value={s.id}>{s.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <LanguageSelector />
           </section>
 
           {/* Email verification */}
