@@ -391,8 +391,21 @@ input, textarea, select { font: inherit; }
   border-block-end: 1px solid var(--color-border-default, #3f4147);
   font-weight: var(--font-weight-bold, 700);
   flex-shrink: 0;
-  min-height: 3rem;
   background-color: var(--color-bg-primary, #1e1f22);
+}
+.channel-topbar > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.channel-description {
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-normal, 400);
+  color: var(--color-text-muted, #80848e);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
 }
 
 /* ── Message area ────────────────────────────────────────────────────── */

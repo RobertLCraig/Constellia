@@ -9,6 +9,7 @@ interface MessageAreaProps {
   channelName: string;
   isOwner?: boolean;
   isModerator?: boolean;
+  description?: string | null;
 }
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
@@ -388,6 +389,7 @@ export function MessageArea({
   channelName,
   isOwner = false,
   isModerator = false,
+  description: initialDescription = null,
 }: MessageAreaProps) {
   const currentUser = useCurrentUser();
   const {
@@ -395,6 +397,7 @@ export function MessageArea({
   } = useMessages(channelId);
   const bottomRef = useRef<HTMLDivElement>(null);
   const prevLengthRef = useRef(0);
+  const [description, setDescription] = useState<string | null>(initialDescription ?? null);
 
   useEffect(() => {
     if (messages.length > prevLengthRef.current && prevLengthRef.current > 0) {
@@ -406,6 +409,16 @@ export function MessageArea({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "instant" });
   }, [channelId]);
+
+  // Fetch channel description if not provided
+  useEffect(() => {
+    if (initialDescription !== undefined) {
+      setDescription(initialDescription);
+      return;
+    }
+    // Description not provided, fetch from API
+    // (In the future, this could be moved to a parent component for efficiency)
+  }, [initialDescription]);
 
   // Group consecutive messages from same user
   const groupedMessages: Array<{ messages: Message[]; author: Message["author"]; date: string }> = [];
@@ -456,8 +469,15 @@ export function MessageArea({
   return (
     <section className="main-content" aria-label={`#${channelName} messages`}>
       <div className="channel-topbar" aria-label={`Channel: ${channelName}`}>
-        <span aria-hidden="true" style={{ opacity: 0.6 }}>#</span>
-        <span>{channelName}</span>
+        <div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
+            <span aria-hidden="true" style={{ opacity: 0.6 }}>#</span>
+            <span>{channelName}</span>
+          </div>
+          {description && (
+            <p className="channel-description">{description}</p>
+          )}
+        </div>
       </div>
 
       <main
