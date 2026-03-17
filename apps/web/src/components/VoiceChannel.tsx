@@ -92,22 +92,43 @@ export function VoiceChannel({ channelId, channelName }: VoiceChannelProps) {
               <h3 className="voice-participants-title">
                 Participants — {participants.length}
               </h3>
-              <ul className="voice-participant-list" role="list">
-                {participants.map((p) => (
-                  <li key={p.userId} className="voice-participant" role="listitem">
-                    <span className="voice-participant-avatar" aria-hidden="true">
-                      {p.muted ? "🔇" : "🎙️"}
-                    </span>
-                    <span className="voice-participant-name">
-                      {p.userId.slice(0, 8)}…
-                    </span>
-                    {p.muted && (
-                      <span className="voice-participant-muted" aria-label="muted">muted</span>
-                    )}
-                    {p.stream && <ParticipantAudio stream={p.stream} />}
-                  </li>
-                ))}
-              </ul>
+              {participants.length === 0 ? (
+                <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", textAlign: "center", padding: "1rem" }}>
+                  No other participants
+                </p>
+              ) : (
+                <ul className="voice-participant-list" role="list">
+                  {participants.map((p) => (
+                    <li key={p.userId} className="voice-participant" role="listitem">
+                      <span
+                        className="voice-participant-avatar"
+                        title={p.userId}
+                        aria-hidden="true"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: "1.75rem",
+                          height: "1.75rem",
+                          borderRadius: "50%",
+                          background: p.muted ? "rgba(248, 113, 113, 0.15)" : "rgba(88, 101, 242, 0.15)",
+                          fontSize: "0.875rem",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {p.muted ? "🔇" : "🎙️"}
+                      </span>
+                      <span className="voice-participant-name">
+                        {p.userId.slice(0, 12)}
+                      </span>
+                      {p.muted && (
+                        <span className="voice-participant-muted" aria-label="muted">Muted</span>
+                      )}
+                      {p.stream && <ParticipantAudio stream={p.stream} />}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </>
         )}
