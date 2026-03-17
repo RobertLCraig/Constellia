@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { api, type ApiResponse } from "../lib/api";
 import { useApp, useCurrentUser } from "../context/AppContext";
-import { LanguageSelector } from "./LanguageSelector";
 import { CommunitySettingsModal } from "./CommunitySettingsModal";
 import { CreateChannelModal } from "./CreateChannelModal";
 import { ChannelPermissionsModal } from "./ChannelPermissionsModal";
@@ -90,7 +89,11 @@ export function ChannelSidebar() {
     } catch { /* optimistic — already reordered in state */ }
   };
 
-  const channelIcon = (type: string) => (type === "forum" ? "📋" : "#");
+  const channelIcon = (type: string) => {
+    if (type === "voice") return "\u{1F50A}";
+    if (type === "forum") return "\u{1F4CB}";
+    return "#";
+  };
 
   if (!activeCommunityId) {
     return (
@@ -208,10 +211,6 @@ export function ChannelSidebar() {
           )}
         </ul>
 
-        {/* Footer */}
-        <div style={{ marginBlockStart: "auto", padding: "0.75rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-          <LanguageSelector />
-        </div>
       </aside>
 
       {/* Modals */}

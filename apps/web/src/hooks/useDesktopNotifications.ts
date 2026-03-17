@@ -8,7 +8,7 @@
  */
 
 import { useEffect } from "react";
-import { getWsClient } from "../lib/ws";
+import { wsClient } from "../lib/ws";
 import { ServerEvent } from "@constellia/shared";
 import { useApp } from "../context/AppContext";
 
@@ -36,9 +36,7 @@ export function useDesktopNotifications(): void {
       void Notification.requestPermission();
     }
 
-    const ws = getWsClient();
-
-    const unsub = ws.on<MessageCreatedPayload>(
+    const unsub = wsClient.on<MessageCreatedPayload>(
       ServerEvent.MESSAGE_CREATED,
       ({ message }) => {
         // Only notify if window is not focused

@@ -143,7 +143,11 @@ if ($firstRun) {
 # --- Start stack -------------------------------------------------------------
 Write-Step "Starting Constellia dev stack..."
 
-if ($Rebuild) {
+if ($Rebuild -and $Clean) {
+    # --renew-anon-volumes recreates node_modules volumes from the fresh image
+    Write-Host "  Running: docker compose -f $ComposeFile up -d --build --renew-anon-volumes" -ForegroundColor DarkGray
+    docker compose -f $ComposeFile up -d --build --renew-anon-volumes
+} elseif ($Rebuild) {
     Write-Host "  Running: docker compose -f $ComposeFile up -d --build" -ForegroundColor DarkGray
     docker compose -f $ComposeFile up -d --build
 } else {

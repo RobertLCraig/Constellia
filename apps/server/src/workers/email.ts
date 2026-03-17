@@ -10,9 +10,8 @@ import { Worker, type Job } from "bullmq";
 import { redis } from "../lib/redis.js";
 import { logger } from "../lib/logger.js";
 import { QUEUE_EMAIL } from "@constellia/shared";
-import { EmailService } from "../services/email.js";
+import { emailService } from "../services/email.js";
 
-const emailService = new EmailService();
 
 interface EmailJobData {
   to: string;

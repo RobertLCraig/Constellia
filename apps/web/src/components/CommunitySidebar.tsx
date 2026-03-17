@@ -60,7 +60,7 @@ export function CommunitySidebar() {
         ))}
 
         {/* Direct messages */}
-        <div style={{ width: "2rem", height: "1px", background: "var(--color-border)", margin: "0.25rem auto" }} role="separator" />
+        <div className="community-divider" role="separator" />
         <button
           className="community-icon community-icon--dm"
           aria-label="Direct messages"
@@ -72,7 +72,7 @@ export function CommunitySidebar() {
         </button>
 
         {/* Divider + create button */}
-        <div style={{ width: "2rem", height: "1px", background: "var(--color-border)", margin: "0.25rem auto" }} role="separator" />
+        <div className="community-divider" role="separator" />
         <button
           className="community-icon community-icon--add"
           aria-label="Create a community"

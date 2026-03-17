@@ -85,7 +85,7 @@ function createSmtpTransport(): Transport {
 
 // ── EmailService ──────────────────────────────────────────────────────────────
 
-class EmailService {
+export class EmailService {
   private readonly transport: Transport;
 
   constructor() {

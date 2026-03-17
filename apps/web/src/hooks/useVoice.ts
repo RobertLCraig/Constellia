@@ -49,12 +49,12 @@ export function useVoice(channelId: string | null) {
     // ICE candidates → relay via WS
     pc.onicecandidate = (e) => {
       if (!e.candidate || !channelIdRef.current) return;
-      wsClient.send(ClientEvent.VOICE_SIGNAL, {
+      wsClient.send({ event: ClientEvent.VOICE_SIGNAL, payload: {
         to: remoteUserId,
         channel_id: channelIdRef.current,
         type: "ice-candidate",
         data: e.candidate,
-      });
+      } });
     };
 
     // Remote tracks → attach to participant stream
@@ -70,12 +70,12 @@ export function useVoice(channelId: string | null) {
       void (async () => {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        wsClient.send(ClientEvent.VOICE_SIGNAL, {
+        wsClient.send({ event: ClientEvent.VOICE_SIGNAL, payload: {
           to: remoteUserId,
           channel_id: channelIdRef.current,
           type: "offer",
           data: offer,
-        });
+        } });
       })();
     }
 
@@ -103,12 +103,12 @@ export function useVoice(channelId: string | null) {
         await pc.setRemoteDescription(new RTCSessionDescription(data as RTCSessionDescriptionInit));
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        wsClient.send(ClientEvent.VOICE_SIGNAL, {
+        wsClient.send({ event: ClientEvent.VOICE_SIGNAL, payload: {
           to: from,
           channel_id,
           type: "answer",
           data: answer,
-        });
+        } });
       } else if (type === "answer") {
         await pc.setRemoteDescription(new RTCSessionDescription(data as RTCSessionDescriptionInit));
       } else if (type === "ice-candidate") {
@@ -188,14 +188,14 @@ export function useVoice(channelId: string | null) {
       return;
     }
 
-    wsClient.send(ClientEvent.VOICE_JOIN, { channel_id: channelId });
+    wsClient.send({ event: ClientEvent.VOICE_JOIN, payload: { channel_id: channelId } });
     setConnected(true);
   }, [channelId, connected]);
 
   const disconnect = useCallback(() => {
     if (!channelId) return;
 
-    wsClient.send(ClientEvent.VOICE_LEAVE, { channel_id: channelId });
+    wsClient.send({ event: ClientEvent.VOICE_LEAVE, payload: { channel_id: channelId } });
 
     // Close all peer connections
     for (const pc of peersRef.current.values()) pc.close();
@@ -217,7 +217,7 @@ export function useVoice(channelId: string | null) {
     audioTrack.enabled = !audioTrack.enabled;
     const newMuted = !audioTrack.enabled;
     setMuted(newMuted);
-    wsClient.send(ClientEvent.VOICE_MUTE, { channel_id: channelId, muted: newMuted });
+    wsClient.send({ event: ClientEvent.VOICE_MUTE, payload: { channel_id: channelId, muted: newMuted } });
   }, [channelId]);
 
   // Auto-disconnect on unmount
