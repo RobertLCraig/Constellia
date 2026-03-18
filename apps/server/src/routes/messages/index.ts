@@ -17,11 +17,16 @@ import {
 import { ok, created, err, forbidden, notFound } from "../../lib/response.js";
 import { publish, channelTopic, communityChannel } from "../../ws/pubsub.js";
 import { ChannelPermission, ServerEvent } from "@constellia/shared";
+import { redisPub as redis } from "../../lib/redis.js";
+import { getMembership } from "../../lib/permissions.js";
+import { checkAutoMod } from "../../lib/automod.js";
+import { enrichWithNicknames } from "../../lib/nicknames.js";
 
 const sendSchema = z.object({
   content: z.string().min(1).max(4000),
   nonce: z.string().max(64).optional(), // Client-generated dedup key
   attachment_ids: z.array(z.string().uuid()).max(10).optional(),
+  reply_to: z.string().uuid().optional(), // Phase 11: reply to a message (thread)
 });
 
 const editSchema = z.object({
@@ -43,7 +48,7 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
     // Verify channel exists
     const channel = await prisma.channel.findFirst({
       where: { id: channelId, deleted_at: null },
-      select: { id: true, community_id: true },
+      select: { id: true, community_id: true, slowmode_seconds: true },
     });
     if (!channel) { notFound(reply); return; }
 
@@ -57,19 +62,56 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
       throw e;
     }
 
+    // Slowmode enforcement — moderators and owners bypass
+    if (channel.slowmode_seconds > 0) {
+      const ctx = await getMembership(request.userId, channel.community_id);
+      if (ctx && !ctx.isModerator && !ctx.isOwner) {
+        const slowKey = `slowmode:${channelId}:${request.userId}`;
+        const existing = await redis.get(slowKey);
+        if (existing) {
+          const ttl = await redis.ttl(slowKey);
+          err(reply, "SLOWMODE", `Slowmode active. Try again in ${ttl}s.`, 429);
+          return;
+        }
+        await redis.setex(slowKey, channel.slowmode_seconds, "1");
+      }
+    }
+
+    // Auto-moderation check
+    const autoModResult = await checkAutoMod(channel.community_id, parse.data.content);
+    if (autoModResult?.blocked) {
+      err(reply, "AUTOMOD_BLOCKED", autoModResult.reason, 403);
+      return;
+    }
+    if (autoModResult) {
+      // Non-blocking action — log it but allow the message
+      request.log.warn({
+        event: "automod.triggered",
+        rule: autoModResult.ruleName,
+        action: autoModResult.action,
+        reason: autoModResult.reason,
+        user_id: request.userId,
+        channel_id: channelId,
+      });
+    }
+
     const message = await prisma.message.create({
       data: {
         channel_id: channelId,
         author_id: request.userId,
         content: parse.data.content,
+        ...(parse.data.reply_to && { thread_id: parse.data.reply_to }),
       },
       select: {
         id: true,
         channel_id: true,
         author_id: true,
+        thread_id: true,
         content: true,
         content_encrypted: true,
         edited_at: true,
+        pinned_at: true,
+        pinned_by: true,
         created_at: true,
         author: {
           select: {
@@ -79,6 +121,14 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
             avatar_url: true,
           },
         },
+        thread: {
+          select: {
+            id: true,
+            content: true,
+            author: { select: { id: true, username: true, display_name: true } },
+          },
+        },
+        _count: { select: { replies: { where: { deleted_at: null } } } },
         attachments: {
           select: {
             id: true,
@@ -87,6 +137,14 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
             size_bytes: true,
             width: true,
             height: true,
+          },
+        },
+        reactions: {
+          select: {
+            id: true,
+            emoji: true,
+            user_id: true,
+            user: { select: { id: true, username: true, display_name: true } },
           },
         },
       },
@@ -104,20 +162,24 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    // Enrich with community nickname
+    const [enriched] = await enrichWithNicknames([message], channel.community_id);
+    const enrichedMessage = enriched ?? message;
+
     // Publish to channel topic (all subscribers receive in real-time)
     await publish(channelTopic(channelId), ServerEvent.MESSAGE_CREATED, {
-      message,
+      message: enrichedMessage,
       community_id: channel.community_id,
     });
 
     // Also publish to community channel so sidebar unread counts can update
     await publish(communityChannel(channel.community_id), ServerEvent.MESSAGE_CREATED, {
-      message,
+      message: enrichedMessage,
       community_id: channel.community_id,
     });
 
     request.log.info({ event: "message.created", message_id: message.id, channel_id: channelId });
-    created(reply, { message });
+    created(reply, { message: enrichedMessage });
   });
 
   // ── List messages (cursor-based pagination) ──
@@ -165,9 +227,12 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
         id: true,
         channel_id: true,
         author_id: true,
+        thread_id: true,
         content: true,
         content_encrypted: true,
         edited_at: true,
+        pinned_at: true,
+        pinned_by: true,
         created_at: true,
         author: {
           select: {
@@ -177,6 +242,14 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
             avatar_url: true,
           },
         },
+        thread: {
+          select: {
+            id: true,
+            content: true,
+            author: { select: { id: true, username: true, display_name: true } },
+          },
+        },
+        _count: { select: { replies: { where: { deleted_at: null } } } },
         attachments: {
           select: {
             id: true,
@@ -185,6 +258,14 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
             size_bytes: true,
             width: true,
             height: true,
+          },
+        },
+        reactions: {
+          select: {
+            id: true,
+            emoji: true,
+            user_id: true,
+            user: { select: { id: true, username: true, display_name: true } },
           },
         },
       },
@@ -196,10 +277,13 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
     const ordered = messages.reverse();
     const hasMore = messages.length === limit;
 
+    // Enrich with community nicknames
+    const enriched = await enrichWithNicknames(ordered, channel.community_id);
+
     ok(reply, {
-      messages: ordered,
+      messages: enriched,
       has_more: hasMore,
-      oldest_id: ordered[0]?.id ?? null,
+      oldest_id: enriched[0]?.id ?? null,
     });
   });
 
@@ -370,6 +454,48 @@ const messageRoutes: FastifyPluginAsync = async (fastify) => {
 
     request.log.info({ event: "message.deleted", message_id: messageId });
     ok(reply, { message: "Message deleted." });
+  });
+
+  // ── Get thread replies ──
+  fastify.get("/:channelId/messages/:messageId/replies", { preHandler }, async (request, reply) => {
+    const { channelId, messageId } = request.params as {
+      channelId: string;
+      messageId: string;
+    };
+
+    const channel = await prisma.channel.findFirst({
+      where: { id: channelId, deleted_at: null },
+      select: { id: true, community_id: true },
+    });
+    if (!channel) { notFound(reply); return; }
+
+    try {
+      await requireMembership(request.userId, channel.community_id);
+    } catch (e) {
+      if (e instanceof PermissionError) { forbidden(reply); return; }
+      throw e;
+    }
+
+    const replies = await prisma.message.findMany({
+      where: { thread_id: messageId, channel_id: channelId, deleted_at: null },
+      select: {
+        id: true,
+        channel_id: true,
+        author_id: true,
+        thread_id: true,
+        content: true,
+        edited_at: true,
+        created_at: true,
+        author: {
+          select: { id: true, username: true, display_name: true, avatar_url: true },
+        },
+      },
+      orderBy: { created_at: "asc" },
+    });
+
+    const enriched = await enrichWithNicknames(replies, channel.community_id);
+
+    ok(reply, { replies: enriched });
   });
 };
 

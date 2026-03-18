@@ -12,11 +12,21 @@ Built as a modern alternative to Discord, Constellia provides real-time chat, fo
 - Real-time messaging with WebSocket + Redis pub/sub
 - Channel categories and drag-and-drop reordering
 - Forum-style threaded channels
+- Inline threaded replies in text channels
 - Voice channels with WebRTC (peer-to-peer signalling via server relay)
+- Video calls — webcam in voice channels with responsive grid
+- Screen sharing — `getDisplayMedia` with WebRTC renegotiation
 - Message editing with edit history
+- Emoji reactions with grouped reaction bar
+- Message search (full-text, pg_trgm GIN index)
+- Message pinning (max 50/channel, audit logged)
+- Markdown rendering (GFM) with XSS-safe sanitisation
 - File attachments (images, video, audio, documents — up to 10 MB)
 - Link unfurling (Open Graph previews)
 - Typing indicators and presence (online/idle/offline)
+- Custom user status (emoji + text)
+- Community nicknames (per-community display names)
+- User profile cards (click username to view bio, tagline, status)
 
 ### Direct Messages
 - End-to-end encrypted DMs using the Signal Protocol (X3DH + Double Ratchet)
@@ -28,11 +38,15 @@ Built as a modern alternative to Discord, Constellia provides real-time chat, fo
 - Custom roles with granular channel permissions
 - Channel permission overrides per role
 - Member management (kick, ban, unban)
-- Moderation dashboard — content reports, member list, role assignment
+- Moderation dashboard — content reports, member list, role assignment, community stats
 - Audit log — append-only record of all moderation and config events
+- Incoming webhooks — external services can POST messages into channels
+- Per-channel notification preferences (all / mentions only / muted)
 
 ### Safety
 - CSAM detection via PhotoDNA-compatible API (async, non-blocking)
+- Auto-moderation — keyword filter, spam detection, invite link blocking, caps filter
+- Per-channel slowmode (Redis TTL, moderators exempt)
 - Content reporting system
 - Rate limiting on all auth and API routes
 
@@ -151,10 +165,10 @@ See [docs/DEMO_GUILD_SERVER.md](docs/DEMO_GUILD_SERVER.md) for the full walkthro
 | 6 | ✅ Complete | E2E encrypted DMs (Signal Protocol), key distribution, key backup |
 | 7 | ✅ Complete | Custom roles, moderation dashboard, audit log, CSAM detection |
 | 7.5 | ✅ Complete | UI/UX polish — message grouping, themes, sidebar hierarchy, voice participants |
-| 8A | 🔧 In Progress | Reactions, pinning, markdown rendering |
-| 8B | Planned | Full-text search, user presence/status |
-| 8C | Planned | Slowmode, auto-moderation, announcement channels |
-| 9 | Planned | Screen sharing, video calls, advanced threads |
+| 8 | ✅ Complete | Reactions, pinning, markdown, search, status, slowmode, auto-mod |
+| 10 | ✅ Complete | User controls: community nicknames, profile cards, session management, AV settings |
+| 11 | ✅ Complete | Screen sharing, video calls (WebRTC), inline threaded replies |
+| 12 | ✅ Complete | Real-time member sync, notification preferences, webhooks, admin stats |
 
 See [docs/FEATURE_COMPARISON.md](docs/FEATURE_COMPARISON.md) for full Discord parity analysis.
 

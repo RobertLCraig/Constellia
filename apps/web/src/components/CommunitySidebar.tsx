@@ -10,7 +10,7 @@ interface Community {
   name: string;
   description: string | null;
   owner_id: string;
-  role: string;
+  role?: string;
 }
 
 export function CommunitySidebar() {
@@ -82,28 +82,12 @@ export function CommunitySidebar() {
           +
         </button>
 
-        {/* Account button — pinned to bottom */}
-        <div style={{ marginBlockStart: "auto" }}>
-          <button
-            className="community-icon community-icon--account"
-            aria-label="Account settings"
-            title="Account settings"
-            onClick={() => setShowAccount(true)}
-          >
-            {(user?.display_name ?? user?.username ?? "?").slice(0, 2).toUpperCase()}
-          </button>
-        </div>
       </nav>
 
       <CreateCommunityModal
         open={showCreate}
         onClose={() => setShowCreate(false)}
         onCreated={handleCreated}
-      />
-
-      <AccountPanel
-        open={showAccount}
-        onClose={() => setShowAccount(false)}
       />
     </>
   );

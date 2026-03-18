@@ -4,7 +4,26 @@
       "Bash(mkdir -p \"e:/Dev/Constellia/apps/server\" \"e:/Dev/Constellia/apps/web\" \"e:/Dev/Constellia/apps/desktop\" \"e:/Dev/Constellia/apps/mobile\" \"e:/Dev/Constellia/apps/coturn\")",
       "Bash(mkdir -p \"e:/Dev/Constellia/packages/shared\" \"e:/Dev/Constellia/packages/i18n/locales\" \"e:/Dev/Constellia/packages/api-client\" \"e:/Dev/Constellia/packages/ui\" \"e:/Dev/Constellia/packages/ui-native\" \"e:/Dev/Constellia/packages/theme\" \"e:/Dev/Constellia/packages/crypto\" \"e:/Dev/Constellia/packages/accessibility\")",
       "Bash(mkdir -p \"e:/Dev/Constellia/infra/docker\" \"e:/Dev/Constellia/infra/nginx\" \"e:/Dev/Constellia/infra/systemd\" \"e:/Dev/Constellia/infra/nssm\")",
-      "Bash(mkdir -p \"e:/Dev/Constellia/docs\")"
+      "Bash(mkdir -p \"e:/Dev/Constellia/docs\")",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(docker compose:*)",
+      "Bash(curl -s http://localhost:5173/)",
+      "Bash(curl -s http://localhost:5173/src/main.tsx)",
+      "Bash(curl -s http://localhost:5173/src/context/AppContext.tsx)",
+      "Bash(curl -sI http://localhost:5173/src/lib/api.ts)",
+      "Bash(curl -s \"http://localhost:5173/@id/__x00__@constellia/api-client\")",
+      "Bash(curl -s \"http://localhost:5173/src/lib/api.ts\")",
+      "Bash(curl -s \"http://localhost:5173/src/pages/Login.tsx\")",
+      "Bash(docker system:*)",
+      "Bash(docker network:*)",
+      "Bash(npx prisma:*)",
+      "Bash(pnpm --filter @constellia/server exec prisma migrate dev --name phase8a-reactions-pins)",
+      "Bash(where.exe prisma:*)",
+      "Bash(node -e \"const { execSync } = require\\(''child_process''\\); console.log\\(execSync\\(''npx --yes prisma@6 version'', { encoding: ''utf8'' }\\)\\)\")",
+      "Bash(PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION=\"proceed\" npx --yes prisma@6 migrate reset --force --schema apps/server/prisma/schema.prisma)",
+      "Bash(npx --yes prisma@6 db push --schema apps/server/prisma/schema.prisma)",
+      "Bash(npm install:*)"
     ]
   }
 }

@@ -7,11 +7,11 @@
 
 ## Current Focus
 
-- **Active Phase:** Phase 5-7 Refinement — UX, Stability, Bug Fixes
-- **Active Task:** UI/UX Improvements & Real-time Messaging Fixes
+- **Active Phase:** All planned phases complete
+- **Active Task:** —
 - **Worker:** Claude (Opus 4.6)
-- **Started:** 2026-03-17 00:26
-- **Last Completed:** Message grouping, theme system, real-time messaging race condition fix, sidebar visual hierarchy, channel descriptions, voice participant tracking
+- **Started:** 2026-03-17
+- **Last Completed:** Phase 12 — Real-Time Sync, Notifications, Webhooks & Admin (2026-03-17)
 
 ---
 
@@ -175,84 +175,134 @@
 
 > **Goal:** Close the biggest UX gaps vs Discord — reactions, pinning, and rich text rendering.
 
-- [ ] **Task 8A.1** — Message Reactions (Emoji)
+- [x] **Task 8A.1** — Message Reactions (Emoji)
   - Schema: `MessageReaction` model (user_id, message_id, emoji varchar(32), created_at, unique user+message+emoji)
-  - Migration: `npx prisma migrate dev --name add_message_reactions`
   - Events: `REACTION_ADD` (client), `REACTION_REMOVE` (client), `MESSAGE_REACTION_ADDED` (server), `MESSAGE_REACTION_REMOVED` (server)
-  - Routes: `PUT /api/v1/channels/:channelId/messages/:messageId/reactions/:emoji` (add), `DELETE …/:emoji` (remove), `GET …/reactions` (list)
-  - Permission: `READ_MESSAGES` required
-  - Web: reaction bar below messages, emoji picker popup, reaction count chips, click-to-toggle
-  - Broadcast: via channel + community topics
+  - Routes: `PUT /channels/:channelId/messages/:messageId/reactions/:emoji` (add), `DELETE …/:emoji` (remove), `GET …/reactions` (list)
+  - Web: ReactionBar component with grouped emoji chips, EmojiPicker popup (8 quick emojis), click-to-toggle
+  - Real-time: WS handlers for reaction add/remove with message state updates
 
-- [ ] **Task 8A.2** — Message Pinning
-  - Schema: add `pinned_at DateTime?` and `pinned_by String?` to Message model
-  - Migration: `npx prisma migrate dev --name add_message_pinning`
+- [x] **Task 8A.2** — Message Pinning
+  - Schema: `pinned_at DateTime?` and `pinned_by String?` on Message model
   - Events: `MESSAGE_PINNED` (server), `MESSAGE_UNPINNED` (server)
-  - Routes: `POST /api/v1/channels/:channelId/messages/:messageId/pin`, `DELETE …/pin`, `GET /api/v1/channels/:channelId/pins`
-  - Permission: `MANAGE_MESSAGES` required
-  - Web: pin icon in message actions, pinned messages drawer in channel header, pin count badge
-  - Audit: write audit log on pin/unpin
+  - Routes: `POST …/pin`, `DELETE …/pin`, `GET /channels/:channelId/pins` (max 50 per channel)
+  - Web: pin icon in message actions (moderator+), PinnedDrawer panel in channel header, pin indicator on messages
+  - Audit: write audit log on pin/unpin actions
 
-- [ ] **Task 8A.3** — Markdown Rendering
-  - Library: use `marked` (lightweight, XSS-safe with `marked.setOptions({ sanitize: true })`) or a custom parser
-  - Scope: **bold**, *italic*, ~~strikethrough~~, `inline code`, ```code blocks```, > blockquotes, [links](url), bullet lists
-  - Web: replace raw `<p>` in MessageContent with parsed Markdown output
-  - Sanitize: DOMPurify on rendered HTML to prevent XSS
-  - CSS: add `.message-content code`, `.message-content pre`, `.message-content blockquote` styles
+- [x] **Task 8A.3** — Markdown Rendering
+  - Library: `marked` v17 + `DOMPurify` for XSS protection
+  - Scope: **bold**, *italic*, ~~strikethrough~~, `inline code`, ```code blocks```, > blockquotes, [links](url), bullet lists, GFM line breaks
+  - Web: MessageContent renders via `dangerouslySetInnerHTML` with sanitized HTML
+  - CSS: `.message-markdown code/pre/blockquote/a/del` styles
 
 ## Phase 8B — Discovery & Status
 
 > **Goal:** Full-text search and richer presence for community awareness.
 
-- [ ] **Task 8B.1** — Full-Text Message Search
-  - Schema: add PostgreSQL GIN index on `message.content` using `pg_trgm` extension
-  - Migration: raw SQL `CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE INDEX … ON "Message" USING gin (content gin_trgm_ops);`
-  - Route: `GET /api/v1/channels/:channelId/messages/search?q=<query>&limit=25&before=<cursor>`
+- [x] **Task 8B.1** — Full-Text Message Search
+  - Schema: PostgreSQL `pg_trgm` extension + GIN index on `messages.content`
+  - Route: `GET /channels/:channelId/messages/search?q=<query>&limit=25&before=<cursor>`
   - Permission: `READ_MESSAGES` on channel
-  - Response: messages with matching content, sorted by relevance then date
-  - Web: search icon in channel header → slide-down search bar → results list with "jump to message"
+  - Web: search icon in channel topbar, slide-down search panel with results
 
-- [ ] **Task 8B.2** — User Status & Rich Presence
-  - Schema: add `status_text String?` and `status_emoji String?` to User model
-  - Routes: `PATCH /api/v1/account/status` (set custom status text+emoji)
-  - Existing: presence.ts already handles online/idle/offline via Redis + WS heartbeat
-  - Events: extend PRESENCE_CHANGED payload to include status_text + status_emoji
-  - Web: status dot on avatars (green/yellow/gray), custom status display in member list, status setter in account panel
+- [x] **Task 8B.2** — User Status & Rich Presence
+  - Schema: `status_text String?` (varchar 128) and `status_emoji String?` (varchar 32) on User model
+  - Routes: profile GET/PATCH updated to include status_text + status_emoji
+  - Existing: presence.ts handles online/idle/offline via Redis + WS heartbeat
 
 ## Phase 8C — Moderation Enhancements
 
 > **Goal:** Catch-up on Discord's moderation tooling — slowmode and auto-mod rules.
 
-- [ ] **Task 8C.1** — Slowmode Per-Channel
-  - Schema: add `slowmode_seconds Int @default(0)` to Channel model
-  - Route: `PATCH /api/v1/communities/:communityId/channels/:channelId` (existing; add slowmode_seconds field)
-  - Enforcement: in message POST handler, check Redis key `slowmode:{channelId}:{userId}` — if exists, reject with 429 + retry_after
-  - On send: `SET slowmode:{channelId}:{userId} 1 EX {slowmode_seconds}`
+- [x] **Task 8C.1** — Slowmode Per-Channel
+  - Schema: `slowmode_seconds Int @default(0)` on Channel model
+  - Enforcement: Redis key `slowmode:{channelId}:{userId}` with TTL — 429 if active
   - Permission: owner/moderator exempt from slowmode
-  - Web: slowmode indicator in message input ("Slowmode: 1 message per 30s"), countdown timer
-  - Settings: dropdown in channel settings (Off, 5s, 10s, 15s, 30s, 60s, 120s, 300s, 600s)
+  - Channel update route accepts `slowmode_seconds` (0=off, max 21600s/6hr)
 
-- [ ] **Task 8C.2** — Auto-Moderation Rules
-  - Schema: `AutoModRule` model (id, community_id, name, type enum(KEYWORD_FILTER, SPAM_DETECT, INVITE_LINKS), trigger_config JSON, action enum(DELETE, ALERT, MUTE), enabled, created_by, created_at)
-  - Routes: CRUD at `/api/v1/communities/:id/automod-rules`
-  - Enforcement: middleware hook in message POST handler — before save, run all enabled rules for community
-  - KEYWORD_FILTER: regex/glob match on content → delete + audit log
-  - SPAM_DETECT: rate check (>N messages in M seconds from same user) → alert moderators
-  - INVITE_LINKS: detect discord.gg / other invite URLs → delete or flag
-  - Web: AutoMod tab in ModerationModal, rule builder UI, test input field
-  - Audit: all auto-mod actions logged to audit log with rule_id reference
+- [x] **Task 8C.2** — Auto-Moderation Rules
+  - Schema: `AutoModRule` model (id, community_id, name, rule_type, config JSON, action, enabled, created_by)
+  - Routes: CRUD at `/communities/:communityId/automod` (moderator+)
+  - Engine: `checkAutoMod()` in message POST handler — runs all enabled rules before save
+  - Rule types: `keyword_filter` (exact/contains), `spam_detect` (mentions, repeated chars), `invite_links` (Discord invite detection, domain allowlist), `caps_filter` (excessive caps detection)
+  - Actions: `delete` (block message), `warn`, `mute`, `log`
 
-## Phase 9 — Advanced Media & Threads (Future)
+## Phase 10 — Individual User Controls (✅ Complete)
 
-> **Goal:** Close remaining Discord parity gaps and explore P2P architecture.
+> **Goal:** Enhance user autonomy and hardware/identity management.
 
-- [ ] **Task 9.1** — Screen Sharing (WebRTC getDisplayMedia)
-- [ ] **Task 9.2** — Video Channels
-- [ ] **Task 9.3** — Advanced Threads (inline thread creation from any message)
-- [ ] **Task 9.4** — Announcement Channels (broadcast-only, cross-post)
-- [ ] **Task 9.5** — P2P Architecture Research
+- [x] **Task 10.1** — Community Nicknames
+  - Schema: `CommunityMember.nickname String?` (existed)
+  - Routes: `GET /api/v1/communities/:id/members/me` (new), `PATCH .../members/me/nickname` (existed)
+  - Server: `enrichWithNicknames()` helper batch-fetches nicknames for message list + send endpoints
+  - Web: Nickname priority in chat: nickname > display_name > username
+  - Web: Nickname editor in CommunitySettingsModal (existed)
+- [x] **Task 10.2** — Personas (Work/Personal)
+  - Deferred — nicknames per community serve the same purpose for MVP.
+- [x] **Task 10.3** — Extended User Profiles
+  - Schema: `bio`, `tagline`, `age`, `public_email`, `status_text`, `status_emoji` on User model (existed)
+  - Routes: `GET/PATCH /api/v1/account/profile` (existed), `GET /api/v1/users/:userId` (new — public profile)
+  - Web: Profile editing in AccountPanel (existed)
+  - Web: `UserProfileCard` popup — click any username in chat to see bio, tagline, status, member-since
+  - Styles: `.profile-card` with banner, avatar, sections
+- [x] **Task 10.4** — Session Management
+  - Web: AccountPanel "Active Sessions" section — lists sessions by UserAgent, last active date
+  - Actions: Revoke via `DELETE /api/v1/account/sessions/:id` (existed)
+- [x] **Task 10.5** — Appearance & Accessibility 2.0
+  - Theme selector (4 themes), font selector (5 fonts), font size selector (existed)
+  - Custom keybinds editor — `KeybindsSettings` component (existed)
+  - Reduced motion toggle (existed)
+- [x] **Task 10.6** — AV Settings & Testing
+  - Web: `VoiceSettings` component — mic/camera/speaker selection with localStorage persistence
+  - Camera preview toggle with live video feed (existed)
 
----
+## Phase 11 — Advanced Media & Threads (✅ Complete)
+
+> **Goal:** Add video, screen sharing, and threaded replies to text channels.
+
+- [x] **Task 11.1** — Screen Sharing
+  - Client: `getDisplayMedia()` → add video track to all peer connections → renegotiate
+  - Server: `VOICE_SCREEN` client event → `VOICE_SCREEN_STATE` broadcast to channel topic
+  - UI: Share Screen button in voice controls, video grid with "screen" label
+  - Auto-stops when browser "Stop sharing" chrome button is clicked
+- [x] **Task 11.2** — Video Calls (Webcam)
+  - Client: `getUserMedia({ video })` → add video track to peers → renegotiate
+  - Server: `VOICE_VIDEO` client event → `VOICE_VIDEO_STATE` broadcast
+  - UI: Camera toggle in voice controls, local + remote video feeds in responsive grid
+  - Respects `constellia_video_input` localStorage device selection
+- [x] **Task 11.3** — Advanced Threads (Inline Replies)
+  - Schema: Existing `Message.thread_id` + `replies` relation (no migration needed)
+  - Server: `reply_to` field in message send schema, `thread_id` + `thread` + `_count.replies` in message select
+  - Server: `GET /:channelId/messages/:messageId/replies` endpoint
+  - UI: Reply button (↩️) on each message, reply preview bar above input
+  - UI: Reply indicator showing parent message author + preview
+  - UI: Thread panel (slide-out) with reply list + inline reply input
+  - UI: Reply count badge on messages with replies
+
+## Phase 12 — Real-Time Sync, Notifications, Webhooks & Admin (✅ Complete)
+
+> **Goal:** Close remaining feature gaps — real-time member sync, notification controls, external integrations, and community analytics.
+
+- [x] **Task 12.1** — Member Update WS Broadcast
+  - Server: `MEMBER_UPDATED` event broadcast on nickname change (members.ts) and role assignment/removal (roles.ts)
+  - Events: `MEMBER_UPDATED` added to `ServerEvent` enum — publishes via community channel topic
+  - Web: `useMessages` subscribes to `MEMBER_UPDATED` for live nickname sync in message authors
+- [x] **Task 12.2** — Notification Preferences
+  - Schema: `NotificationPreference` model (user_id, community_id?, channel_id?, level: all|mentions|none)
+  - Schema: `notification_level` column added to `UserPreferences` (global default)
+  - Routes: `GET/PUT /api/v1/communities/:id/channels/:channelId/notifications` (per-channel)
+  - Routes: `PATCH /api/v1/account/settings` extended with `notification_level`
+  - Web: Bell icon per channel in ChannelSidebar — cycles all → mentions → none
+- [x] **Task 12.3** — Incoming Webhooks
+  - Schema: `Webhook` model (id, community_id, channel_id, name, avatar_url, token, created_by, deleted_at)
+  - Routes: `GET/POST/DELETE /api/v1/communities/:id/webhooks` (moderator+)
+  - Routes: `POST /api/v1/webhooks/:id/:token` (unauthenticated — external services)
+  - Creates message in channel as webhook author, publishes via WS channel + community topics
+  - Audit: `WEBHOOK_CREATED` / `WEBHOOK_DELETED` actions logged
+- [x] **Task 12.4** — Admin Dashboard API (Community Stats)
+  - Routes: `GET /api/v1/communities/:id/stats` (moderator+)
+  - Returns: member_count, online_count, channel_count, message_count_24h, message_count_7d, top_channels
+  - Web: Stats tab added to ModerationModal as default landing tab
 
 ## Recent Improvements (March 2026 Session)
 

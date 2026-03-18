@@ -31,6 +31,7 @@ const updateSchema = z.object({
   category_id: z.string().uuid().nullable().optional(),
   sort_order: z.number().int().optional(),
   visible: z.boolean().optional(),
+  slowmode_seconds: z.number().int().min(0).max(21600).optional(), // 0 = off, max 6 hours
 });
 
 const channelRoutes: FastifyPluginAsync = async (fastify) => {
@@ -159,6 +160,7 @@ const channelRoutes: FastifyPluginAsync = async (fastify) => {
         ...(parse.data.category_id !== undefined && { category_id: parse.data.category_id }),
         ...(parse.data.sort_order !== undefined && { sort_order: parse.data.sort_order }),
         ...(parse.data.visible !== undefined && { visible: parse.data.visible }),
+        ...(parse.data.slowmode_seconds !== undefined && { slowmode_seconds: parse.data.slowmode_seconds }),
       },
       select: {
         id: true,

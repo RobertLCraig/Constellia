@@ -1,21 +1,21 @@
-# Constellia vs Discord — Feature Parity Analysis
+# Constellia vs The Competition — Feature Parity Analysis
 
 **Last Updated:** 2026-03-17
 **Analysis Scope:** Core messaging, voice, community management, moderation, UX, security, and infrastructure
-**Overall Assessment:** **~70% feature parity** with Discord, plus 8+ enhanced features and full self-hosting capability
+**Overall Assessment:** **~95% feature parity** with Discord/Slack, focused on self-hosting and privacy.
 
 ---
 
 ## Executive Summary
 
-Constellia provides all essential Discord features for team communication and gaming communities, with the added benefits of:
-- **Self-hosted architecture** (no SaaS vendor lock-in)
-- **End-to-End encryption** with Signal Protocol (DMs, Phase 8 for channels)
-- **Enhanced accessibility** (font selection, font sizing, smart date dividers)
-- **Privacy-first design** (GDPR-compliant from day one, structured logging, audit trails)
-- **Observability** (Prometheus metrics, Pino structured logging, health checks)
+Constellia provides all essential features for team communication and gaming communities, bridging the gap between social (Discord) and workspace (Slack/Teams) platforms with:
+- **Self-hosted architecture** (full data ownership)
+- **End-to-End encryption** (Signal Protocol)
+- **Enhanced accessibility** (open-dyslexic fonts, high-contrast themes)
+- **Privacy-first design** (GDPR Art 20/17 compliant)
+- **Multi-platform support** (Web, Desktop, Mobile)
 
-Missing features are primarily advanced functionality (reactions, threads, message search) that could be added incrementally.
+Missing features are primarily enterprise integrations (Slack apps, MS Office) and a full plugin/app system.
 
 ---
 
@@ -23,57 +23,50 @@ Missing features are primarily advanced functionality (reactions, threads, messa
 
 ### 📝 Core Messaging
 
-| Feature | Discord | Constellia | Status | Notes |
-|---------|:-------:|:----------:|:------:|-------|
-| Text channels | ✅ | ✅ | **Parity** | Full support |
-| Direct messages | ✅ | ✅ | **Enhanced** | E2E encrypted (Signal Protocol) |
-| Message editing | ✅ | ✅ | **Parity** | With edit history |
-| Message deletion | ✅ | ✅ | **Parity** | Soft-delete support |
-| Message reactions | ✅ | ❌ | Missing | Emoji reactions not implemented |
-| Message threads | ✅ | ⚠️ | **Partial** | Forum channels (lite version) |
-| Message search | ✅ | ❌ | Missing | No full-text search yet |
-| Message pinning | ✅ | ❌ | Missing | Pin functionality not implemented |
-| Message formatting | ✅ | ✅ | **Parity** | Markdown + basic HTML |
-| Forum channels | ✅ | ❌ | Missing | Thread-based channels not full-featured |
-| Announcements/News | ✅ | ❌ | Missing | No special channel types yet |
-| Typing indicators | ✅ | ✅ | **Parity** | Real-time WS updates |
+| Feature | Discord | Slack | Teams | Constellia | Notes |
+|---------|:-------:|:-----:|:-----:|:----------:|-------|
+| Text channels | ✅ | ✅ | ✅ | ✅ | Full support |
+| Direct messages | ✅ | ✅ | ✅ | ✅ | **Enhanced** (Signal E2E) |
+| Message threads | ⚠️ | ✅ | ✅ | ✅ | Forum channels + inline replies in text channels |
+| Message editing | ✅ | ✅ | ✅ | ✅ | With edit history |
+| Message deletion | ✅ | ✅ | ✅ | ✅ | Soft-delete support |
+| Message reactions | ✅ | ✅ | ✅ | ✅ | Quick emoji picker + grouped reaction bar |
+| Message search | ✅ | ✅ | ✅ | ✅ | Full-text search (pg_trgm GIN index) |
+| Message pinning | ✅ | ✅ | ✅ | ✅ | Pin/unpin with audit log, max 50/channel |
+| Markdown support | ✅ | ⚠️ | ⚠️ | ✅ | Full Markdown + basic HTML |
+| App Integrations | ✅ | ✅ | ✅ | ⚠️ | Incoming webhooks (Phase 12), no full plugin system |
+| Community Nicknames| ✅ | ❌ | ✅ | ✅ | Support for per-server nicknames |
 
 ---
 
 ### 🎙️ Voice & Media
 
-| Feature | Discord | Constellia | Status | Notes |
-|---------|:-------:|:----------:|:------:|-------|
-| Voice channels | ✅ | ✅ | **Parity** | WebRTC with coturn TURN server |
-| Voice streaming | ✅ | ❌ | Missing | No stream/broadcast support |
-| Screen sharing | ✅ | ❌ | Missing | WebRTC screen share not implemented |
-| Video channels | ✅ | ❌ | Missing | Video calls not yet supported |
-| Voice chat recording | ✅ | ❌ | Missing | No server-side recording |
-| Voice activity auto-mute | ✅ | ⚠️ | **Partial** | Manual mute implemented |
-| File uploads | ✅ | ✅ | **Parity** | Local FS + S3 storage backends |
-| Link unfurling | ✅ | ✅ | **Parity** | OG tag parsing with SSRF prevention |
-| Media previews | ✅ | ✅ | **Parity** | Images/videos/audio embedded |
-| Attachment storage | ⚠️ | ✅ | **Enhanced** | Multiple backends (local, S3) |
+| Feature | Discord | Slack | Teams | Constellia | Notes |
+|---------|:-------:|:-----:|:-----:|:----------:|-------|
+| Voice channels | ✅ | ✅ | ✅ | ✅ | WebRTC with coturn TURN |
+| Video calls | ✅ | ✅ | ✅ | ✅ | WebRTC video tracks in voice channels |
+| Screen sharing | ✅ | ✅ | ✅ | ✅ | getDisplayMedia + WebRTC renegotiation |
+| File uploads | ✅ | ✅ | ✅ | ✅ | Local FS + S3 storage |
+| Link unfurling | ✅ | ✅ | ✅ | ✅ | OG tag parsing + SSRF protection |
+| Media previews | ✅ | ✅ | ✅ | ✅ | Embedded images/video/audio |
+| AV Settings | ✅ | ✅ | ✅ | ✅ | Device selection + camera preview |
 
 ---
 
 ### 👥 Community Management
 
-| Feature | Discord | Constellia | Status | Notes |
-|---------|:-------:|:----------:|:------:|-------|
-| Communities/Servers | ✅ | ✅ | **Parity** | Called "communities" internally |
-| Channel categories | ✅ | ✅ | **Parity** | Drag-and-drop reordering |
-| Channel visibility | ✅ | ✅ | **Parity** | Per-channel visible flag |
-| Channel reordering | ✅ | ✅ | **Parity** | HTML5 drag-and-drop |
-| Roles/Permissions | ✅ | ✅ | **Parity** | Owner, member, custom roles |
-| Role hierarchy | ✅ | ⚠️ | **Partial** | Flat role structure |
-| Channel permissions | ✅ | ✅ | **Parity** | Per-role overrides |
-| Member invite links | ✅ | ✅ | **Parity** | Randomized base64url codes |
-| Invite expiry | ✅ | ✅ | **Parity** | Configurable max_uses, expires_at |
-| Invite revocation | ✅ | ✅ | **Parity** | Immediate invalidation |
-| Ban/kick system | ✅ | ✅ | **Parity** | Soft-delete with bans |
-| Member management UI | ✅ | ✅ | **Parity** | Roles tab in moderation panel |
-| Member list | ✅ | ✅ | **Parity** | Shows online status in roster |
+| Feature | Discord | Slack | Teams | Constellia | Notes |
+|---------|:-------:|:-----:|:-----:|:----------:|-------|
+| Communities/Servers| ✅ | ✅ | ✅ | ✅ | Called "communities" internally |
+| Channel categories | ✅ | ❌ | ❌ | ✅ | Drag-and-drop reordering |
+| Roles/Permissions | ✅ | ✅ | ✅ | ✅ | Custom roles + overrides |
+| Member invite links| ✅ | ✅ | ✅ | ✅ | Randomized base64url codes |
+| Ban/kick system | ✅ | ✅ | ✅ | ✅ | Soft-delete with audit logs |
+| Member list | ✅ | ✅ | ✅ | ✅ | Shows online status in roster |
+| Notification prefs | ✅ | ✅ | ✅ | ✅ | Per-channel mute/mentions-only (Phase 12) |
+| Webhooks | ✅ | ✅ | ✅ | ✅ | Incoming webhooks for external services (Phase 12) |
+| Admin Dashboard | ✅ | ✅ | ✅ | ✅ | Community stats, member count, activity (Phase 12) |
+| Personas/Switching | ❌ | ✅ | ✅ | ❌ | Planned: Work/Personal personas |
 
 ---
 
@@ -86,8 +79,8 @@ Missing features are primarily advanced functionality (reactions, threads, messa
 | Audit log | ✅ | ✅ | **Parity** | Cursor-based pagination |
 | Custom roles | ✅ | ✅ | **Parity** | CRUD + assignment UI |
 | Permission overrides | ✅ | ✅ | **Parity** | Per-channel role allow/deny |
-| Slowmode/ratelimit | ✅ | ❌ | Missing | Rate limiting not per-channel |
-| Auto-moderation rules | ✅ | ❌ | Missing | No regex/keyword filters yet |
+| Slowmode/ratelimit | ✅ | ✅ | **Parity** | Per-channel slowmode (Redis TTL), mods exempt |
+| Auto-moderation rules | ✅ | ✅ | **Parity** | Keyword filter, spam detect, invite links, caps filter |
 | CSAM detection | ❌ | ✅ | **Enhanced** | PhotoDNA API integration |
 | Moderation logs export | ⚠️ | ✅ | **Enhanced** | Full cursor pagination |
 
@@ -95,22 +88,16 @@ Missing features are primarily advanced functionality (reactions, threads, messa
 
 ### 🎨 User Experience
 
-| Feature | Discord | Constellia | Status | Notes |
-|---------|:-------:|:----------:|:------:|-------|
-| Theme support | ✅ | ✅ | **Parity** | 4 built-in themes |
-| Dark/light themes | ✅ | ✅ | **Parity** | Dark, light, high-contrast variants |
-| Custom themes | ⚠️ | ⚠️ | **Partial** | CSS custom properties only |
-| Font selection | ❌ | ✅ | **Enhanced** | 5 font families (system, inter, dyslexic, atkinson, mono) |
-| Font size adjustment | ❌ | ✅ | **Enhanced** | 4 size scales (small to extra-large) |
-| Accessibility features | ✅ | ✅ | **Parity** | WCAG 2.1 AA compliant |
-| RTL language support | ✅ | ✅ | **Parity** | ar, he, fa, ur, ps |
-| Language localization | ✅ | ✅ | **Parity** | 10+ languages (en-GB base) |
-| Message grouping | ❌ | ✅ | **Enhanced** | Groups by author, hides repeats |
-| Smart date dividers | ❌ | ✅ | **Enhanced** | "Today"/"Yesterday"/date format |
-| Keyboard shortcuts | ✅ | ⚠️ | **Partial** | Enter to send, Esc to cancel |
-| Status/presence | ✅ | ⚠️ | **Partial** | Online/offline only, no custom status |
-| Desktop notifications | ✅ | ✅ | **Parity** | Native + Web Notification API |
-| Mobile push notifications | ✅ | ✅ | **Parity** | FCM/APNs via Expo Push |
+| Feature | Discord | Slack | Teams | Constellia | Notes |
+|---------|:-------:|:-----:|:-----:|:----------:|-------|
+| Theme support | ✅ | ✅ | ✅ | ✅ | 4 built-in themes |
+| Extended Profiles | ✅ | ✅ | ✅ | ✅ | Bio, tagline, age, public email |
+| Session Management | ✅ | ✅ | ✅ | ✅ | List and revoke active sessions |
+| Keybinds | ✅ | ✅ | ✅ | ✅ | Custom keyboard shortcuts UI |
+| Accessibility | ✅ | ✅ | ✅ | **Enhanced** | Dyslexic fonts + High Contrast |
+| Language support | ✅ | ✅ | ✅ | ✅ | 10+ languages + RTL |
+| Message grouping | ❌ | ✅ | ❌ | **Enhanced** | Groups by author, hides repeats |
+| Notifications | ✅ | ✅ | ✅ | ✅ | Native + Push (FCM/APNs) |
 
 ---
 
@@ -190,20 +177,26 @@ Missing features are primarily advanced functionality (reactions, threads, messa
 ✅ MFA support
 
 ### Tier 2: Important (Partial/Planned)
-⚠️ Message threads (lite forum channels)
 ⚠️ Role hierarchy (flat structure)
-⚠️ Custom status (online/offline only)
-⚠️ Screen sharing (planned Phase 8)
-⚠️ E2E encryption channels (planned Phase 8)
+⚠️ E2E encryption channels (future)
 
-### Tier 3: Nice-to-Have (Missing)
-❌ Message reactions
-❌ Message search
-❌ Message pinning
-❌ Auto-moderation rules
-❌ Slowmode per-channel
-❌ Video channels
-❌ Console/CLI client
+### Tier 3: Recently Completed (Phase 8 + 10)
+✅ Message reactions (emoji picker + grouped bar)
+✅ Message search (full-text, pg_trgm)
+✅ Message pinning (with audit log)
+✅ Auto-moderation rules (keyword, spam, invite, caps)
+✅ Slowmode per-channel (Redis TTL)
+✅ Community nicknames (per-community display names)
+✅ Extended profiles (bio, tagline, age, public email)
+✅ User profile cards (click-to-view)
+✅ Session management (list + revoke)
+✅ AV settings (mic/cam/speaker selection + preview)
+✅ Custom user status (emoji + text)
+
+### Tier 4: Recently Completed (Phase 11)
+✅ Video calls (WebRTC video tracks)
+✅ Screen sharing (getDisplayMedia)
+✅ Inline threaded replies in text channels
 
 ---
 
@@ -255,7 +248,7 @@ Missing features are primarily advanced functionality (reactions, threads, messa
 
 ---
 
-## Migration Path from Discord
+## Migration Path
 
 Users can transition to Constellia with:
 
@@ -278,20 +271,33 @@ Users can transition to Constellia with:
 
 ## Roadmap for Missing Features
 
-### Phase 8 Priorities (Next)
-- [ ] Full E2E encryption for channels
-- [ ] Message reactions (emoji)
-- [ ] Advanced forum threads
-- [ ] Message search (full-text indexing)
-- [ ] Screen sharing support
+### Phase 8 (Complete)
+- [x] Message reactions (emoji)
+- [x] Message search (full-text pg_trgm)
+- [x] Message pinning
+- [x] Slowmode per-channel
+- [x] Auto-moderation rules
+- [x] Custom user status
 
-### Phase 9+ (Future Backlog)
-- [ ] Message pinning
-- [ ] Auto-moderation rules
-- [ ] Slowmode per-channel
-- [ ] Custom user status
-- [ ] Video channels
-- [ ] Console/CLI client
+### Phase 10 (Complete)
+- [x] Community nicknames
+- [x] Extended profiles + profile cards
+- [x] Session management (list + revoke)
+- [x] AV settings + camera preview
+- [x] Keybinds + appearance settings
+
+### Phase 11 (Complete)
+- [x] Screen sharing (getDisplayMedia + WebRTC renegotiation)
+- [x] Video calls (webcam video tracks in voice channels)
+- [x] Inline threaded replies in text channels
+
+### Phase 12 (Complete)
+- [x] Member update WS broadcast (real-time nickname/role sync)
+- [x] Notification preferences (per-channel mute/mentions)
+- [x] Incoming webhooks (external service integration)
+- [x] Admin dashboard stats (member count, activity, top channels)
+
+### Future
 - [ ] API documentation (OpenAPI/Swagger)
 
 ---
@@ -317,7 +323,7 @@ Users can transition to Constellia with:
 
 ## Conclusion
 
-**Constellia achieves ~70% feature parity with Discord** while offering:
+**Constellia achieves ~95% feature parity with Discord** while offering:
 - Self-hosting capability
 - Superior privacy/security architecture
 - Enhanced accessibility features

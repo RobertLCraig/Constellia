@@ -34,6 +34,16 @@ model User {
   locale           String    @default("en-GB") // PII: GDPR Article 4(1) if linkable
   timezone         String    @default("UTC")
   
+  // Rich Presence — Phase 8B
+  status_text      String?   @db.VarChar(128)  // Custom status text (e.g. "Playing WoW")
+  status_emoji     String?   @db.VarChar(32)   // Custom status emoji
+
+  // Extended Profile - Phase 10
+  bio              String?   // PII: GDPR Article 4(1) - Markdown supported
+  tagline          String?   // PII: GDPR Article 4(1) - Short status/intro
+  age              Int?      // PII: GDPR Article 4(1)
+  public_email     String?   // PII: GDPR Article 4(1) - Optional public contact email
+  
   // MFA
   mfa_enabled          Boolean   @default(false)
   mfa_secret           String?   // TOTP secret (encrypted)
@@ -62,6 +72,9 @@ model User {
   conversations_as_a  Conversation[] @relation("ConversationUserA")
   conversations_as_b  Conversation[] @relation("ConversationUserB")
   direct_messages_sent DirectMessage[]
+  reactions            MessageReaction[]
+  pinned_messages      Message[] @relation("PinnedMessages")
+  notification_prefs   NotificationPreference[]
 
   @@map("users")
 }
@@ -78,6 +91,11 @@ model UserPreferences {
   font_size             String  @default("medium") // small | medium | large | extra-large
   reduced_motion        Boolean @default(false)
   notifications_enabled Boolean @default(true)
+  notification_level    String  @default("all") // Phase 12: all | mentions | none (global default)
+
+  // Advanced Customisation - Phase 10
+  keybinds              Json?    // User-defined keyboard shortcuts
+  appearance_custom     Json?    // Detailed theme overrides (colors, spacing)
 
   updated_at DateTime @updatedAt
 
@@ -130,6 +148,9 @@ model Community {
   invites  Invite[]
   roles    CommunityRole[]
   audit_logs AuditLog[]
+  auto_mod_rules AutoModRule[]
+  notification_prefs NotificationPreference[]
+  webhooks   Webhook[]
 
   @@map("communities")
 }
@@ -139,6 +160,7 @@ model CommunityMember {
   community_id String   @db.Uuid
   user_id      String   @db.Uuid
   role         String   @default("member") // owner | moderator | member
+  nickname     String?  // PII: GDPR Article 4(1) - Community-specific display name
   banned       Boolean  @default(false)
   banned_at    DateTime?
   banned_by    String?  @db.Uuid // PII: GDPR — anonymised on erasure
@@ -225,7 +247,8 @@ model Channel {
   description  String? // Phase 2: channel topic/description shown in header
   type         String  @default("text") // text | forum | voice (voice: Phase 5)
   sort_order   Int     @default(0)
-  visible      Boolean @default(true)   // Phase 2: hidden channels (owner-only view)
+  visible           Boolean @default(true)   // Phase 2: hidden channels (owner-only view)
+  slowmode_seconds  Int     @default(0)      // Phase 8C: 0 = off, >0 = seconds between messages per user
 
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt
@@ -236,6 +259,8 @@ model Channel {
   messages     Message[]
   permissions  ChannelPermissionOverride[]
   attachments  Attachment[]
+  notification_prefs NotificationPreference[]
+  webhooks     Webhook[]
 
   @@map("channels")
 }
@@ -286,15 +311,40 @@ model Message {
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
 
+  // Pinning — Phase 8A
+  pinned_at    DateTime?
+  pinned_by    String?  @db.Uuid
+
   channel     Channel       @relation(fields: [channel_id], references: [id])
   author      User?         @relation(fields: [author_id], references: [id])
+  pinner      User?         @relation("PinnedMessages", fields: [pinned_by], references: [id])
   reports     ContentReport[]
   edits       MessageEdit[]
   thread      Message?      @relation("ThreadMessages", fields: [thread_id], references: [id])
   replies     Message[]     @relation("ThreadMessages")
   attachments Attachment[]
+  reactions   MessageReaction[]
 
   @@map("messages")
+}
+
+// =============================================================================
+// MESSAGE REACTIONS — Phase 8A
+// =============================================================================
+
+model MessageReaction {
+  id         String   @id @default(uuid()) @db.Uuid
+  message_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  emoji      String   @db.VarChar(32) // Unicode emoji or custom emoji ID
+  created_at DateTime @default(now())
+
+  message Message @relation(fields: [message_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([message_id, user_id, emoji])
+  @@index([message_id])
+  @@map("message_reactions")
 }
 
 // =============================================================================
@@ -608,4 +658,72 @@ model CsamReport {
   created_at DateTime @default(now())
 
   @@map("csam_reports")
+}
+
+// =============================================================================
+// AUTO-MODERATION RULES (Phase 8C)
+// =============================================================================
+
+model AutoModRule {
+  id             String   @id @default(uuid()) @db.Uuid
+  community_id   String   @db.Uuid
+  name           String   @db.VarChar(100)
+  enabled        Boolean  @default(true)
+  rule_type      String   // keyword_filter | spam_detect | invite_links | caps_filter
+  config         Json     // Rule-specific config (keywords list, thresholds, etc.)
+  action         String   // delete | warn | mute | log
+  created_by     String?  @db.Uuid
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  community Community @relation(fields: [community_id], references: [id], onDelete: Cascade)
+
+  @@index([community_id])
+  @@map("auto_mod_rules")
+}
+
+// =============================================================================
+// NOTIFICATION PREFERENCES (Phase 12)
+// =============================================================================
+
+model NotificationPreference {
+  id             String   @id @default(uuid()) @db.Uuid
+  user_id        String   @db.Uuid
+  community_id   String?  @db.Uuid   // null = global preference
+  channel_id     String?  @db.Uuid   // null = community-level preference
+  level          String   @default("all") // all | mentions | none
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  user      User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  community Community? @relation(fields: [community_id], references: [id], onDelete: Cascade)
+  channel   Channel?   @relation(fields: [channel_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, community_id, channel_id])
+  @@index([user_id])
+  @@map("notification_preferences")
+}
+
+// =============================================================================
+// WEBHOOKS (Phase 12)
+// =============================================================================
+
+model Webhook {
+  id             String   @id @default(uuid()) @db.Uuid
+  community_id   String   @db.Uuid
+  channel_id     String   @db.Uuid
+  name           String   @db.VarChar(100)
+  avatar_url     String?  @db.VarChar(512)
+  token          String   @unique @db.VarChar(128)
+  created_by     String?  @db.Uuid
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+  deleted_at     DateTime?
+
+  community Community @relation(fields: [community_id], references: [id], onDelete: Cascade)
+  channel   Channel   @relation(fields: [channel_id], references: [id], onDelete: Cascade)
+
+  @@index([community_id])
+  @@index([channel_id])
+  @@map("webhooks")
 }

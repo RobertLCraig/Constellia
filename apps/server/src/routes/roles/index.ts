@@ -21,8 +21,9 @@ async function guard(fn: () => Promise<unknown>, reply: import("fastify").Fastif
   catch (e) { if (e instanceof PermissionError) { reply.code(403).send({ success: false, data: null, error: { code: "FORBIDDEN" }, meta: null }); return false; } throw e; }
 }
 import { writeAuditLog } from "../../lib/audit.js";
-import { AuditAction, ChannelPermission } from "@constellia/shared";
+import { AuditAction, ChannelPermission, ServerEvent } from "@constellia/shared";
 import { ok, created, err, forbidden, notFound } from "../../lib/response.js";
+import { publish, communityChannel } from "../../ws/pubsub.js";
 
 const ALL_PERMISSIONS = Object.values(ChannelPermission);
 
@@ -203,6 +204,14 @@ const roleRoutes: FastifyPluginAsync = async (fastify) => {
         targetType: "member", targetId: targetUserId,
         changes: { after: { role_id: roleId, role_name: role.name } },
       });
+
+      // Broadcast role change to community
+      void publish(communityChannel(communityId), ServerEvent.MEMBER_UPDATED, {
+        community_id: communityId,
+        user_id: targetUserId,
+        role_assigned: { id: role.id, name: role.name },
+      });
+
       ok(reply, { assigned: true });
     },
   );
@@ -226,6 +235,14 @@ const roleRoutes: FastifyPluginAsync = async (fastify) => {
         targetType: "member", targetId: targetUserId,
         changes: { before: { role_id: roleId } },
       });
+
+      // Broadcast role change to community
+      void publish(communityChannel(communityId), ServerEvent.MEMBER_UPDATED, {
+        community_id: communityId,
+        user_id: targetUserId,
+        role_removed: { id: roleId },
+      });
+
       ok(reply, { removed: true });
     },
   );

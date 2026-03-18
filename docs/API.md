@@ -140,6 +140,10 @@ Response includes `has_more: boolean` in the data payload.
 | POST | `/api/v1/account/push-token` | Yes | Register push notification token |
 | DELETE | `/api/v1/account/push-token` | Yes | Remove push notification token |
 | DELETE | `/api/v1/account` | Yes | Delete account (GDPR erasure pipeline) |
+| PATCH | `/api/v1/account/status` | Yes | Update custom status text + emoji |
+| PATCH | `/api/v1/account/profile` | Yes | Update bio, tagline, age, public_email |
+| GET | `/api/v1/account/settings` | Yes | Get appearance, keybinds, and AV settings |
+| PATCH | `/api/v1/account/settings` | Yes | Update appearance, keybinds, and AV settings |
 
 ---
 
@@ -180,6 +184,7 @@ Response includes `has_more: boolean` in the data payload.
 | GET | `/api/v1/communities/:id/moderation/reports` | Yes (Owner) | Paginated content reports |
 | POST | `/api/v1/communities/:id/moderation/reports/:reportId/action` | Yes (Owner) | Action a report (`dismiss` / `delete_message` / `escalate`) |
 | GET | `/api/v1/communities/:id/members` | Yes (Owner) | Member list with roles; supports `?q=` search, `?limit=`, `?offset=` |
+| PATCH | `/api/v1/communities/:id/members/me/nickname` | Yes | Update your display name in this community |
 
 #### Custom Roles
 

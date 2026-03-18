@@ -18,6 +18,10 @@ export enum ClientEvent {
   VOICE_LEAVE = "VOICE_LEAVE",
   VOICE_SIGNAL = "VOICE_SIGNAL",   // WebRTC offer/answer/ICE relay
   VOICE_MUTE = "VOICE_MUTE",
+  VOICE_VIDEO = "VOICE_VIDEO",         // Phase 11: toggle webcam video
+  VOICE_SCREEN = "VOICE_SCREEN",       // Phase 11: toggle screen share
+  REACTION_ADD = "REACTION_ADD",       // Phase 8A: add emoji reaction
+  REACTION_REMOVE = "REACTION_REMOVE", // Phase 8A: remove emoji reaction
 }
 
 // ---------------------------------------------------------------------------
@@ -31,6 +35,7 @@ export enum ServerEvent {
   TYPING_STOPPED = "TYPING_STOPPED",
   MEMBER_JOINED = "MEMBER_JOINED",
   MEMBER_LEFT = "MEMBER_LEFT",
+  MEMBER_UPDATED = "MEMBER_UPDATED",       // Phase 12: nickname/role change
   PRESENCE_CHANGED = "PRESENCE_CHANGED",
   CHANNEL_CREATED = "CHANNEL_CREATED",
   CHANNEL_UPDATED = "CHANNEL_UPDATED",
@@ -41,7 +46,13 @@ export enum ServerEvent {
   VOICE_USER_LEFT = "VOICE_USER_LEFT",
   VOICE_SIGNAL = "VOICE_SIGNAL",
   VOICE_STATE = "VOICE_STATE",     // full state snapshot on join
+  VOICE_VIDEO_STATE = "VOICE_VIDEO_STATE",   // Phase 11: user toggled webcam
+  VOICE_SCREEN_STATE = "VOICE_SCREEN_STATE", // Phase 11: user toggled screen share
   DIRECT_MESSAGE_CREATED = "DIRECT_MESSAGE_CREATED",
+  MESSAGE_REACTION_ADDED = "MESSAGE_REACTION_ADDED",     // Phase 8A
+  MESSAGE_REACTION_REMOVED = "MESSAGE_REACTION_REMOVED", // Phase 8A
+  MESSAGE_PINNED = "MESSAGE_PINNED",                     // Phase 8A
+  MESSAGE_UNPINNED = "MESSAGE_UNPINNED",                 // Phase 8A
 }
 
 // ---------------------------------------------------------------------------
@@ -120,6 +131,10 @@ export enum AuditAction {
   ROLE_REMOVED       = "ROLE_REMOVED",
   COMMUNITY_UPDATED  = "COMMUNITY_UPDATED",
   PERMISSIONS_UPDATED = "PERMISSIONS_UPDATED",
+  WEBHOOK_CREATED    = "WEBHOOK_CREATED",       // Phase 12
+  WEBHOOK_DELETED    = "WEBHOOK_DELETED",       // Phase 12
+  MESSAGE_PINNED     = "MESSAGE_PINNED",       // Phase 8A
+  MESSAGE_UNPINNED   = "MESSAGE_UNPINNED",     // Phase 8A
 }
 
 // ---------------------------------------------------------------------------

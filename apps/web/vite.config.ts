@@ -33,6 +33,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    watch: {
+      usePolling: true,
+    },
     // In Docker, the server is at "server:3000" via compose networking.
     // Outside Docker, it's at "localhost:3000". The env var allows overriding.
     proxy: {

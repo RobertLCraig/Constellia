@@ -56,7 +56,16 @@ interface AuditEntry {
   created_at: string;
 }
 
-type Tab = "reports" | "members" | "roles" | "audit";
+interface CommunityStats {
+  member_count: number;
+  online_count: number;
+  channel_count: number;
+  message_count_24h: number;
+  message_count_7d: number;
+  top_channels: Array<{ id: string; name: string; type: string; message_count_7d: number }>;
+}
+
+type Tab = "stats" | "reports" | "members" | "roles" | "audit";
 
 const ALL_PERMISSIONS = [
   "SEND_MESSAGES",
@@ -480,6 +489,10 @@ function AuditLogTab({ communityId }: { communityId: string }) {
     ROLE_REMOVED: "Removed role",
     COMMUNITY_UPDATED: "Updated community",
     PERMISSIONS_UPDATED: "Updated permissions",
+    WEBHOOK_CREATED: "Created webhook",
+    WEBHOOK_DELETED: "Deleted webhook",
+    MESSAGE_PINNED: "Pinned message",
+    MESSAGE_UNPINNED: "Unpinned message",
   };
 
   return (
@@ -532,6 +545,66 @@ function AuditLogTab({ communityId }: { communityId: string }) {
   );
 }
 
+// ── Stats tab (Phase 12) ──
+
+function StatsTab({ communityId }: { communityId: string }) {
+  const [stats, setStats] = useState<CommunityStats | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    api
+      .get<ApiResponse<CommunityStats>>(`/api/v1/communities/${communityId}/stats`)
+      .then((res) => setStats(res.data))
+      .catch(() => { })
+      .finally(() => setLoading(false));
+  }, [communityId]);
+
+  if (loading) return <p style={styles.muted}>Loading stats...</p>;
+  if (!stats) return <p style={styles.muted}>Failed to load stats.</p>;
+
+  const statCards: { label: string; value: string | number }[] = [
+    { label: "Members", value: stats.member_count },
+    { label: "Online", value: stats.online_count },
+    { label: "Channels", value: stats.channel_count },
+    { label: "Messages (24h)", value: stats.message_count_24h },
+    { label: "Messages (7d)", value: stats.message_count_7d },
+  ];
+
+  return (
+    <div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))", gap: "0.75rem", marginBlockEnd: "1.25rem" }}>
+        {statCards.map((s) => (
+          <div key={s.label} style={{ ...styles.card, textAlign: "center", padding: "0.75rem" }}>
+            <p style={{ fontSize: "1.5rem", fontWeight: 700, lineHeight: 1.2 }}>{s.value}</p>
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", marginBlockStart: "0.25rem" }}>{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {stats.top_channels.length > 0 && (
+        <>
+          <p style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-text-muted)", marginBlockEnd: "0.5rem" }}>
+            Most Active Channels (7d)
+          </p>
+          <ul style={styles.list}>
+            {stats.top_channels.map((ch) => (
+              <li key={ch.id} style={{ ...styles.card, padding: "0.375rem 0.625rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: "0.875rem" }}>
+                  {ch.type === "voice" ? "🔊" : "#"} {ch.name}
+                </span>
+                <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                  {ch.message_count_7d} messages
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ── Main modal ────────────────────────────────────────────────────────────────
 
 interface Props {
@@ -542,7 +615,7 @@ interface Props {
 }
 
 export function ModerationModal({ open, onClose, communityId, communityName }: Props) {
-  const [activeTab, setActiveTab] = useState<Tab>("reports");
+  const [activeTab, setActiveTab] = useState<Tab>("stats");
   const [roles, setRoles] = useState<Role[]>([]);
 
   // Load roles once — shared between Members and Roles tabs
@@ -555,6 +628,7 @@ export function ModerationModal({ open, onClose, communityId, communityName }: P
   }, [open, communityId]);
 
   const tabs: { id: Tab; label: string }[] = [
+    { id: "stats",    label: "Stats" },
     { id: "reports",  label: "Reports" },
     { id: "members",  label: "Members" },
     { id: "roles",    label: "Roles" },
@@ -588,6 +662,7 @@ export function ModerationModal({ open, onClose, communityId, communityName }: P
 
       {/* Tab content */}
       <div style={{ minHeight: "20rem", maxHeight: "calc(80dvh - 12rem)", overflowY: "auto" }}>
+        {activeTab === "stats"   && <StatsTab communityId={communityId} />}
         {activeTab === "reports" && <ReportsTab communityId={communityId} />}
         {activeTab === "members" && <MembersTab communityId={communityId} roles={roles} />}
         {activeTab === "roles"   && <RolesTab communityId={communityId} roles={roles} onRolesChange={setRoles} />}

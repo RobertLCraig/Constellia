@@ -20,19 +20,28 @@ interface IceServer {
   credential?: string;
 }
 
-interface VoiceParticipant {
+export interface VoiceParticipant {
   userId: string;
   muted: boolean;
-  stream?: MediaStream;
+  stream?: MediaStream | undefined;
+  videoEnabled?: boolean | undefined;
+  screenSharing?: boolean | undefined;
+  videoStream?: MediaStream | undefined;
+  screenStream?: MediaStream | undefined;
 }
 
 export function useVoice(channelId: string | null) {
   const [connected, setConnected] = useState(false);
   const [participants, setParticipants] = useState<VoiceParticipant[]>([]);
   const [muted, setMuted] = useState(false);
+  const [deafened, setDeafened] = useState(false);
+  const [videoEnabled, setVideoEnabled] = useState(false);
+  const [screenSharing, setScreenSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const localStreamRef = useRef<MediaStream | null>(null);
+  const localVideoRef = useRef<MediaStream | null>(null);
+  const localScreenRef = useRef<MediaStream | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const iceServersRef = useRef<IceServer[]>([{ urls: "stun:stun.l.google.com:19302" }]);
   const channelIdRef = useRef(channelId);
@@ -58,10 +67,24 @@ export function useVoice(channelId: string | null) {
     };
 
     // Remote tracks → attach to participant stream
+    // Track kind determines which stream property to update
     pc.ontrack = (e) => {
       const [remoteStream] = e.streams;
-      setParticipants((prev) =>
-        prev.map((p) => (p.userId === remoteUserId ? { ...p, stream: remoteStream } : p)),
+      const trackKind = e.track.kind; // "audio" or "video"
+
+      setParticipants((prev): VoiceParticipant[] =>
+        prev.map((p): VoiceParticipant => {
+          if (p.userId !== remoteUserId) return p;
+          if (trackKind === "audio") {
+            return { ...p, stream: remoteStream };
+          }
+          // Video tracks — distinguish camera vs screen by stream id convention
+          // The sender labels screen share streams with id starting with "screen-"
+          if (remoteStream && remoteStream.id.startsWith("screen-")) {
+            return { ...p, screenStream: remoteStream, screenSharing: true };
+          }
+          return { ...p, videoStream: remoteStream, videoEnabled: true };
+        }),
       );
     };
 
@@ -160,11 +183,33 @@ export function useVoice(channelId: string | null) {
       }
     });
 
+    const unsubVideo = wsClient.on(ServerEvent.VOICE_VIDEO_STATE, (payload: unknown) => {
+      const { channel_id, user_id, enabled } = payload as {
+        channel_id: string; user_id: string; enabled: boolean;
+      };
+      if (channel_id !== channelId) return;
+      setParticipants((prev) =>
+        prev.map((p) => (p.userId === user_id ? { ...p, videoEnabled: enabled } : p)),
+      );
+    });
+
+    const unsubScreen = wsClient.on(ServerEvent.VOICE_SCREEN_STATE, (payload: unknown) => {
+      const { channel_id, user_id, enabled } = payload as {
+        channel_id: string; user_id: string; enabled: boolean;
+      };
+      if (channel_id !== channelId) return;
+      setParticipants((prev) =>
+        prev.map((p) => (p.userId === user_id ? { ...p, screenSharing: enabled } : p)),
+      );
+    });
+
     return () => {
       unsubJoined();
       unsubLeft();
       unsubSignal();
       unsubState();
+      unsubVideo();
+      unsubScreen();
     };
   }, [channelId, createPeer, handleSignal]);
 
@@ -181,7 +226,11 @@ export function useVoice(channelId: string | null) {
     } catch { /* fall back to STUN only */ }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const audioDeviceId = localStorage.getItem("constellia_audio_input");
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: audioDeviceId && audioDeviceId !== "default" ? { deviceId: audioDeviceId } : true,
+        video: false
+      });
       localStreamRef.current = stream;
     } catch {
       setError("Microphone access denied. Please allow microphone access to join voice.");
@@ -201,13 +250,19 @@ export function useVoice(channelId: string | null) {
     for (const pc of peersRef.current.values()) pc.close();
     peersRef.current.clear();
 
-    // Stop local media
+    // Stop all local media
     localStreamRef.current?.getTracks().forEach((t) => t.stop());
     localStreamRef.current = null;
+    localVideoRef.current?.getTracks().forEach((t) => t.stop());
+    localVideoRef.current = null;
+    localScreenRef.current?.getTracks().forEach((t) => t.stop());
+    localScreenRef.current = null;
 
     setConnected(false);
     setParticipants([]);
     setMuted(false);
+    setVideoEnabled(false);
+    setScreenSharing(false);
   }, [channelId]);
 
   const toggleMute = useCallback(() => {
@@ -220,6 +275,126 @@ export function useVoice(channelId: string | null) {
     wsClient.send({ event: ClientEvent.VOICE_MUTE, payload: { channel_id: channelId, muted: newMuted } });
   }, [channelId]);
 
+  const toggleDeafen = useCallback(() => {
+    const newDeafened = !deafened;
+    setDeafened(newDeafened);
+  }, [deafened]);
+
+  /** Add a track to all existing peer connections and renegotiate. */
+  const addTrackToAllPeers = useCallback((track: MediaStreamTrack, stream: MediaStream) => {
+    for (const [remoteUserId, pc] of peersRef.current) {
+      pc.addTrack(track, stream);
+      // Renegotiate — create and send a new offer
+      void (async () => {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        wsClient.send({ event: ClientEvent.VOICE_SIGNAL, payload: {
+          to: remoteUserId,
+          channel_id: channelIdRef.current,
+          type: "offer",
+          data: offer,
+        } });
+      })();
+    }
+  }, []);
+
+  /** Remove a track from all existing peer connections and renegotiate. */
+  const removeTrackFromAllPeers = useCallback((track: MediaStreamTrack) => {
+    for (const [remoteUserId, pc] of peersRef.current) {
+      const sender = pc.getSenders().find((s) => s.track === track);
+      if (sender) pc.removeTrack(sender);
+      // Renegotiate
+      void (async () => {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        wsClient.send({ event: ClientEvent.VOICE_SIGNAL, payload: {
+          to: remoteUserId,
+          channel_id: channelIdRef.current,
+          type: "offer",
+          data: offer,
+        } });
+      })();
+    }
+  }, []);
+
+  /** Toggle webcam video on/off. */
+  const toggleVideo = useCallback(async () => {
+    if (!connected || !channelId) return;
+
+    if (videoEnabled) {
+      // Stop video
+      const stream = localVideoRef.current;
+      if (stream) {
+        stream.getTracks().forEach((t) => {
+          removeTrackFromAllPeers(t);
+          t.stop();
+        });
+        localVideoRef.current = null;
+      }
+      setVideoEnabled(false);
+      wsClient.send({ event: ClientEvent.VOICE_VIDEO, payload: { channel_id: channelId, enabled: false } });
+    } else {
+      // Start video
+      try {
+        const videoDeviceId = localStorage.getItem("constellia_video_input");
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: videoDeviceId && videoDeviceId !== "default" ? { deviceId: videoDeviceId } : true,
+        });
+        localVideoRef.current = stream;
+        stream.getVideoTracks().forEach((t) => addTrackToAllPeers(t, stream));
+        setVideoEnabled(true);
+        wsClient.send({ event: ClientEvent.VOICE_VIDEO, payload: { channel_id: channelId, enabled: true } });
+      } catch {
+        setError("Camera access denied.");
+      }
+    }
+  }, [connected, channelId, videoEnabled, addTrackToAllPeers, removeTrackFromAllPeers]);
+
+  /** Toggle screen sharing on/off. */
+  const toggleScreenShare = useCallback(async () => {
+    if (!connected || !channelId) return;
+
+    if (screenSharing) {
+      // Stop screen share
+      const stream = localScreenRef.current;
+      if (stream) {
+        stream.getTracks().forEach((t) => {
+          removeTrackFromAllPeers(t);
+          t.stop();
+        });
+        localScreenRef.current = null;
+      }
+      setScreenSharing(false);
+      wsClient.send({ event: ClientEvent.VOICE_SCREEN, payload: { channel_id: channelId, enabled: false } });
+    } else {
+      // Start screen share
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: false,
+        });
+
+        // When user clicks "Stop sharing" in the browser chrome, auto-stop
+        stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+          stream.getTracks().forEach((t) => {
+            removeTrackFromAllPeers(t);
+            t.stop();
+          });
+          localScreenRef.current = null;
+          setScreenSharing(false);
+          wsClient.send({ event: ClientEvent.VOICE_SCREEN, payload: { channel_id: channelId, enabled: false } });
+        });
+
+        localScreenRef.current = stream;
+        stream.getVideoTracks().forEach((t) => addTrackToAllPeers(t, stream));
+        setScreenSharing(true);
+        wsClient.send({ event: ClientEvent.VOICE_SCREEN, payload: { channel_id: channelId, enabled: true } });
+      } catch {
+        // User cancelled the picker — not an error
+      }
+    }
+  }, [connected, channelId, screenSharing, addTrackToAllPeers, removeTrackFromAllPeers]);
+
   // Auto-disconnect on unmount
   useEffect(() => {
     return () => {
@@ -228,5 +403,10 @@ export function useVoice(channelId: string | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { connected, participants, muted, error, connect, disconnect, toggleMute };
+  return {
+    connected, participants, muted, deafened, videoEnabled, screenSharing, error,
+    connect, disconnect, toggleMute, toggleDeafen, toggleVideo, toggleScreenShare,
+    localVideoStream: localVideoRef.current,
+    localScreenStream: localScreenRef.current,
+  };
 }

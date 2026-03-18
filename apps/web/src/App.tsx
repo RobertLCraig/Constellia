@@ -7,6 +7,7 @@ import { ChannelSidebar } from "./components/ChannelSidebar";
 import { MessageArea } from "./components/MessageArea";
 import { VoiceChannel } from "./components/VoiceChannel";
 import { DmList } from "./components/DmList";
+import { MemberSidebar } from "./components/MemberSidebar";
 import { useDesktopNotifications } from "./hooks/useDesktopNotifications";
 
 function AppShell() {
@@ -27,12 +28,15 @@ function AppShell() {
           <>
             <ChannelSidebar />
             {activeChannelId ? (
-              <ActiveChannel
-                channelId={activeChannelId}
-                channelType={state.activeChannelType ?? "text"}
-                channelName={state.activeChannelName ?? activeChannelId}
-                description={state.activeChannelDescription}
-              />
+              <>
+                <ActiveChannel
+                  channelId={activeChannelId}
+                  channelType={state.activeChannelType ?? "text"}
+                  channelName={state.activeChannelName ?? activeChannelId}
+                  description={state.activeChannelDescription}
+                />
+                <MemberSidebar />
+              </>
             ) : (
               <main id="main-content" className="main-content">
                 <div className="empty-state">
@@ -57,7 +61,7 @@ function ActiveChannel({ channelId, channelType, channelName, description }: {
   if (channelType === "voice") {
     return <VoiceChannel channelId={channelId} channelName={channelName} />;
   }
-  return <MessageArea channelId={channelId} channelName={channelName} description={description} />;
+  return <MessageArea channelId={channelId} channelName={channelName} description={description ?? null} />;
 }
 
 type Page = "login" | "register";

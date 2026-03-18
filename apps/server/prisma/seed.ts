@@ -91,12 +91,9 @@ async function main(): Promise<void> {
   console.log(`✓ Created ${users.length + 1} guild members`);
   console.log(`  Guild Master: ${admin.email} (password: ${adminPassword})`);
 
-  // Create WoW guild community
-  const community = await prisma.community.upsert({
-    where: { id: "wow-guild-00001" },
-    update: {},
-    create: {
-      id: "wow-guild-00001",
+  // Create WoW guild community (auto-generate UUID)
+  const community = await prisma.community.create({
+    data: {
       name: "Eternal Kingdom",
       description: "A legendary World of Warcraft guild | Raiding Wed/Fri/Sun 19:30 UTC | Casual-friendly, progressing raiders welcome! 🎮",
       owner_id: admin.id,
@@ -108,15 +105,8 @@ async function main(): Promise<void> {
   // Add all users as members
   await Promise.all(
     [admin, ...users].map((user) =>
-      prisma.communityMember.upsert({
-        where: {
-          community_id_user_id: {
-            community_id: community.id,
-            user_id: user.id,
-          },
-        },
-        update: {},
-        create: {
+      prisma.communityMember.create({
+        data: {
           community_id: community.id,
           user_id: user.id,
           role: user.id === admin.id ? "owner" : "member",
@@ -162,14 +152,11 @@ async function main(): Promise<void> {
     { name: "afk-lounge", type: "voice", description: "AFK/parking channel for those not actively chatting.", sortOrder: 16 },
   ];
 
-  // Create channels
+  // Create channels (auto-generate UUIDs)
   const channels = await Promise.all(
-    channelDefs.map((def, idx) =>
-      prisma.channel.upsert({
-        where: { id: `wow-guild-ch-${String(idx).padStart(3, "0")}` },
-        update: {},
-        create: {
-          id: `wow-guild-ch-${String(idx).padStart(3, "0")}`,
+    channelDefs.map((def) =>
+      prisma.channel.create({
+        data: {
           community_id: community.id,
           name: def.name,
           type: def.type,
@@ -182,6 +169,12 @@ async function main(): Promise<void> {
   );
 
   console.log(`✓ Created ${channels.length} channels (${channels.filter((c) => c.type === "text").length} text, ${channels.filter((c) => c.type === "voice").length} voice)`);
+
+  // Build channel name → id map
+  const channelMap: Record<string, string> = {};
+  channels.forEach((ch) => {
+    channelMap[ch.name] = ch.id;
+  });
 
   // Add sample messages to various channels
   const messagesByChannel: Record<string, string[]> = {
@@ -202,7 +195,7 @@ async function main(): Promise<void> {
       "Anyone else struggling with phase 2? I keep hitting the poison clouds. Any tips?",
       "Phase 2 is easier if you pre-position at the waypoints. Move when he starts casting the breath attack.",
     ],
-    "introductions": [
+    introductions: [
       "Hey everyone! I'm **Thrallmaster**, a Fury Warrior main with 8/8 Heroic and 2/8 Mythic. I've been playing WoW since Cataclysm and always loved raiding. Excited to join Eternal Kingdom! 🗡️",
       "Welcome Thrallmaster! Always great to have skilled warriors join us. Looking forward to raiding with you!",
       "Hi guild! I'm **Lightbringer**, Holy Paladin, 466 item level. First serious guild but very motivated to learn and progress. Ask me anything! ✨",
@@ -212,7 +205,7 @@ async function main(): Promise<void> {
       "My character's transmog is finally complete! What do you think of the color scheme? Took me weeks to farm all these pieces.",
       "Short highlight reel from our mythic bosses last week: https://youtu.be/example Great teamwork everyone! 🎥",
     ],
-    "general": [
+    general: [
       "Anyone doing M+ today? Looking for group for +10 key in Brackenhide",
       "I can help! What dungeons are available?",
       "How's everyone doing today? Just finished work, ready to chill with some guild peeps 😄",
@@ -224,7 +217,7 @@ async function main(): Promise<void> {
       "Great tip! I just bought 500 of them. Thanks for the heads up!",
       "Any recommendations for steady gold farms? I'm about 50k from my flying mount ✈️",
     ],
-    "trading": [
+    trading: [
       "**[WTB]** Spark of Dreams - paying 25k | PST in-game",
       "**[WTS]** Rousing Fire x50 @ 80g each or 3500g bulk",
       "**[LFH]** Looking for enchanter to shard some items. Tip: 100g per item",
@@ -238,46 +231,37 @@ async function main(): Promise<void> {
     ],
   };
 
-  // Get channel IDs for mapping
-  const channelMap: Record<string, string> = {};
-  channels.forEach((ch) => {
-    const match = channelDefs.find((d) => d.name === ch.name);
-    if (match) {
-      channelMap[match.name] = ch.id;
-    }
-  });
-
-  // Add messages
-  let messageId = 1000;
+  // Add messages (auto-generate UUIDs)
+  const allUsers = [admin, ...users];
+  let messageCount = 0;
   for (const [channelName, messages] of Object.entries(messagesByChannel)) {
     const channelId = channelMap[channelName];
     if (!channelId) continue;
 
     for (const content of messages) {
-      const author = users[messageId % users.length];
+      const author = allUsers[messageCount % allUsers.length];
       await prisma.message.create({
         data: {
-          id: `wow-guild-msg-${String(messageId).padStart(5, "0")}`,
           channel_id: channelId,
           author_id: author.id,
           content,
           content_encrypted: false,
-          created_at: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000), // Random date in past 7 days
+          created_at: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000),
         },
       });
-      messageId++;
+      messageCount++;
     }
   }
 
-  console.log(`✓ Created ${messageId - 1000} sample messages across channels`);
+  console.log(`✓ Created ${messageCount} sample messages across channels`);
   console.log("\n🎮 **WoW Guild Demo Server Created Successfully!**\n");
   console.log("📋 **Guild**: Eternal Kingdom");
-  console.log("👥 **Members**: " + (users.length + 1));
+  console.log("👥 **Members**: " + allUsers.length);
   console.log("💬 **Text Channels**: " + channels.filter((c) => c.type === "text").length);
   console.log("🔊 **Voice Channels**: " + channels.filter((c) => c.type === "voice").length);
   console.log("\n🌐 Open: http://localhost:5173");
   console.log(`🔑 Login: ${adminEmail} / ${adminPassword}`);
-  console.log("\n💡 **Tip**: Try other accounts (thrallmaster@example.com, etc.) with password 'password123'");
+  console.log("\n💡 **Tip**: Try other accounts (thrall@example.com, etc.) with password 'password123'");
   console.log("✅ Seed complete!");
 }
 

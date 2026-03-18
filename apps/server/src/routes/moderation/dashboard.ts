@@ -11,10 +11,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
-import { requireOwner, PermissionError } from "../../lib/permissions.js";
+import { requireOwner, requireModerator, PermissionError } from "../../lib/permissions.js";
 import { writeAuditLog } from "../../lib/audit.js";
 import { AuditAction } from "@constellia/shared";
 import { ok, err, forbidden, notFound } from "../../lib/response.js";
+import { getMultiPresence } from "../../ws/presence.js";
 
 const reportActionSchema = z.object({
   action: z.enum(["dismiss", "delete_message", "escalate"]),
@@ -101,56 +102,83 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // ── Members list with roles ──
+
+  // ── Community Stats (Phase 12) ──
   fastify.get<{ Params: { id: string } }>(
-    "/:id/members", { preHandler },
+    "/:id/stats", { preHandler },
     async (request, reply) => {
       const { id: communityId } = request.params;
-      try { await requireOwner(request.userId, communityId); }
+      try { await requireModerator(request.userId, communityId); }
       catch (e) { if (e instanceof PermissionError) { forbidden(reply); return; } throw e; }
 
-      const query = request.query as { limit?: string; offset?: string; q?: string };
-      const limit = Math.min(parseInt(query.limit ?? "50", 10), 200);
-      const offset = parseInt(query.offset ?? "0", 10);
+      const now = new Date();
+      const day = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      const week = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-      const members = await prisma.communityMember.findMany({
+      // Run queries in parallel
+      const [memberCount, channels, messages24h, messages7d, members] = await Promise.all([
+        prisma.communityMember.count({
+          where: { community_id: communityId, deleted_at: null },
+        }),
+        prisma.channel.findMany({
+          where: { community_id: communityId, deleted_at: null },
+          select: { id: true, name: true, type: true },
+        }),
+        prisma.message.count({
+          where: {
+            channel: { community_id: communityId },
+            created_at: { gte: day },
+            deleted_at: null,
+          },
+        }),
+        prisma.message.count({
+          where: {
+            channel: { community_id: communityId },
+            created_at: { gte: week },
+            deleted_at: null,
+          },
+        }),
+        prisma.communityMember.findMany({
+          where: { community_id: communityId, deleted_at: null },
+          select: { user_id: true },
+        }),
+      ]);
+
+      // Get online count via presence
+      const memberIds = members.map((m: any) => m.user_id);
+      const presenceMap = await getMultiPresence(memberIds);
+      const onlineCount = Object.values(presenceMap).filter((s) => s === "online" || s === "idle").length;
+
+      // Top channels by message count (7d)
+      const channelIds = channels.map((c: any) => c.id);
+      const topChannelsRaw = await prisma.message.groupBy({
+        by: ["channel_id"],
         where: {
-          community_id: communityId,
+          channel_id: { in: channelIds },
+          created_at: { gte: week },
           deleted_at: null,
-          ...(query.q && {
-            user: {
-              OR: [
-                { username:     { contains: query.q, mode: "insensitive" } },
-                { display_name: { contains: query.q, mode: "insensitive" } },
-              ],
-            },
-          }),
         },
-        include: {
-          user: { select: { id: true, username: true, display_name: true, avatar_url: true } },
-        },
-        orderBy: { joined_at: "asc" },
-        take: limit,
-        skip: offset,
+        _count: { id: true },
+        orderBy: { _count: { id: "desc" } },
+        take: 5,
       });
 
-      // Fetch custom roles per member
-      const memberUserIds = members.map((m) => m.user_id);
-      const roleMemberships = await prisma.roleMembership.findMany({
-        where: { community_id: communityId, user_id: { in: memberUserIds }, role: { deleted_at: null } },
-        include: { role: { select: { id: true, name: true, color: true } } },
-      });
-      const rolesByUserId: Record<string, Array<{ id: string; name: string; color: string | null }>> = {};
-      for (const rm of roleMemberships) {
-        (rolesByUserId[rm.user_id] ??= []).push(rm.role);
-      }
-
-      const shaped = members.map((m) => ({
-        ...m,
-        custom_roles: rolesByUserId[m.user_id] ?? [],
+      const channelMap = new Map(channels.map((c: { id: string; name: string; type: string }) => [c.id, c]));
+      const topChannels = topChannelsRaw.map((row: { channel_id: string; _count: { id: number } }) => ({
+        id: row.channel_id,
+        name: (channelMap.get(row.channel_id) as any)?.name ?? "unknown",
+        type: (channelMap.get(row.channel_id) as any)?.type ?? "text",
+        message_count_7d: row._count.id,
       }));
 
-      ok(reply, { members: shaped, total: shaped.length, offset, limit });
+      ok(reply, {
+        member_count: memberCount,
+        online_count: onlineCount,
+        channel_count: channels.length,
+        message_count_24h: messages24h,
+        message_count_7d: messages7d,
+        top_channels: topChannels,
+      });
     },
   );
 };

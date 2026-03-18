@@ -42,14 +42,21 @@ import sessionsRoute from "./routes/account/sessions.js";
 import exportRoute from "./routes/account/export.js";
 import pushTokenRoute from "./routes/account/push-token.js";
 import deleteAccountRoute from "./routes/account/delete.js";
+import profileRoutes from "./routes/account/profile.js";
+import settingsRoutes from "./routes/account/settings.js";
 import communityRoutes from "./routes/communities/index.js";
+import memberRoutes from "./routes/communities/members.js";
 import { inviteRoutes, inviteJoinRoute } from "./routes/communities/invites.js";
 import moderationRoutes from "./routes/communities/moderation.js";
 import verifyEmailRoutes from "./routes/auth/verify-email.js";
 import channelRoutes from "./routes/channels/index.js";
 import channelPermissionRoutes from "./routes/channels/permissions.js";
+import channelNotificationRoutes from "./routes/channels/notifications.js";
 import messageRoutes from "./routes/messages/index.js";
 import reportRoutes from "./routes/messages/report.js";
+import reactionRoutes from "./routes/messages/reactions.js";
+import pinRoutes from "./routes/messages/pins.js";
+import searchRoutes from "./routes/messages/search.js";
 import categoryRoutes from "./routes/categories/index.js";
 import forumRoutes from "./routes/forum/index.js";
 import attachmentRoutes from "./routes/attachments/index.js";
@@ -62,6 +69,8 @@ import roleRoutes from "./routes/roles/index.js";
 import auditRoutes from "./routes/audit/index.js";
 import dashboardRoutes from "./routes/moderation/dashboard.js";
 import adminRoutes from "./routes/moderation/admin.js";
+import automodRoutes from "./routes/moderation/automod.js";
+import { webhookCrudRoutes, webhookExecuteRoutes } from "./routes/webhooks/index.js";
 import { handleWebSocketConnection } from "./ws/handler.js";
 import { redisSub, redisPub } from "./lib/redis.js";
 import { startMainWorker } from "./workers/main.js";
@@ -144,16 +153,19 @@ async function bootstrap(): Promise<void> {
       // Account routes
       await api.register(
         async (accountRouter) => {
-          await accountRouter.register(sessionsRoute);
-          await accountRouter.register(exportRoute);
-          await accountRouter.register(pushTokenRoute);
+          await accountRouter.register(sessionsRoute, { prefix: "/sessions" });
+          await accountRouter.register(exportRoute, { prefix: "/export" });
+          await accountRouter.register(pushTokenRoute, { prefix: "/push-token" });
           await accountRouter.register(deleteAccountRoute);
+          await accountRouter.register(profileRoutes, { prefix: "/profile" });
+          await accountRouter.register(settingsRoutes, { prefix: "/settings" });
         },
         { prefix: "/account" },
       );
 
       // Communities (Tasks 1.5 + 1.6)
       await api.register(communityRoutes, { prefix: "/communities" });
+      await api.register(memberRoutes, { prefix: "/communities" });
       await api.register(inviteRoutes, { prefix: "/communities" });
       await api.register(moderationRoutes, { prefix: "/communities" });
       await api.register(inviteJoinRoute);
@@ -161,10 +173,18 @@ async function bootstrap(): Promise<void> {
       // Channels (Task 1.7) + Channel permissions (Phase 4)
       await api.register(channelRoutes, { prefix: "/communities" });
       await api.register(channelPermissionRoutes, { prefix: "/communities" });
+      await api.register(channelNotificationRoutes, { prefix: "/communities" });
 
       // Messages (Task 1.8) + Content Reporting (Task 1.11)
       await api.register(messageRoutes, { prefix: "/channels" });
       await api.register(reportRoutes, { prefix: "/channels" });
+
+      // Reactions + Pinning (Phase 8A)
+      await api.register(reactionRoutes, { prefix: "/channels" });
+      await api.register(pinRoutes, { prefix: "/channels" });
+
+      // Search (Phase 8B)
+      await api.register(searchRoutes, { prefix: "/channels" });
 
       // Categories (Task 1.16) + Channel reorder (Task 1.17)
       await api.register(categoryRoutes, { prefix: "/communities" });
@@ -201,6 +221,15 @@ async function bootstrap(): Promise<void> {
 
       // CSAM admin (Phase 7)
       await api.register(adminRoutes, { prefix: "/admin" });
+
+      // Auto-moderation (Phase 8C)
+      await api.register(automodRoutes, { prefix: "/communities" });
+
+      // Webhooks — CRUD (Phase 12)
+      await api.register(webhookCrudRoutes, { prefix: "/communities" });
+
+      // Webhooks — Execution (Phase 12, unauthenticated)
+      await api.register(webhookExecuteRoutes);
     },
     { prefix: API_PREFIX },
   );

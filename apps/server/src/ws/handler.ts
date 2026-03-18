@@ -264,6 +264,30 @@ export async function handleWebSocketConnection(
           break;
         }
 
+        case ClientEvent.VOICE_VIDEO: {
+          const payload = parsed.payload as { channel_id?: string; enabled?: boolean };
+          if (!payload?.channel_id) return;
+
+          await publish(channelTopic(payload.channel_id), ServerEvent.VOICE_VIDEO_STATE, {
+            user_id: userId,
+            channel_id: payload.channel_id,
+            enabled: payload.enabled ?? false,
+          });
+          break;
+        }
+
+        case ClientEvent.VOICE_SCREEN: {
+          const payload = parsed.payload as { channel_id?: string; enabled?: boolean };
+          if (!payload?.channel_id) return;
+
+          await publish(channelTopic(payload.channel_id), ServerEvent.VOICE_SCREEN_STATE, {
+            user_id: userId,
+            channel_id: payload.channel_id,
+            enabled: payload.enabled ?? false,
+          });
+          break;
+        }
+
         default:
           break;
       }

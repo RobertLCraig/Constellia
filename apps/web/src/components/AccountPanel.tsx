@@ -11,6 +11,8 @@ import { exportKeyBackup, importKeyBackup } from "../lib/keyBackup";
 import { hasKeyBundle } from "../lib/e2e";
 import type { ThemeId, FontId } from "@constellia/theme";
 import { LanguageSelector } from "./LanguageSelector";
+import { VoiceSettings } from "./VoiceSettings";
+import { KeybindsSettings } from "./KeybindsSettings";
 
 interface ExportJob {
   id: string;
@@ -20,6 +22,28 @@ interface ExportJob {
   file_size_bytes: string | null;
   expires_at: string | null;
   download_token: string | null;
+}
+
+interface UserSession {
+  id: string;
+  user_agent: string | null;
+  last_used_at: string;
+  created_at: string;
+  expires_at: string;
+}
+
+interface UserProfile {
+  bio: string | null;
+  tagline: string | null;
+  age: number | null;
+  public_email: string | null;
+}
+
+interface UserSettings {
+  keybinds: Record<string, string> | null;
+  appearance_custom: Record<string, any> | null;
+  reduced_motion: boolean;
+  notifications_enabled: boolean;
 }
 
 interface Props {
@@ -57,6 +81,12 @@ export function AccountPanel({ open, onClose }: Props) {
   const [exportMsg, setExportMsg] = useState("");
   const [sendingVerify, setSendingVerify] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState("");
+  const [sessions, setSessions] = useState<UserSession[]>([]);
+  const [profile, setProfile] = useState<UserProfile>({ bio: "", tagline: "", age: null, public_email: "" });
+  const [settings, setSettings] = useState<UserSettings>({ keybinds: null, appearance_custom: null, reduced_motion: false, notifications_enabled: true });
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [saveMsg, setSaveMsg] = useState("");
 
   // E2E key backup state
   const [hasKeys, setHasKeys] = useState(false);
@@ -73,8 +103,44 @@ export function AccountPanel({ open, onClose }: Props) {
       .get<ApiResponse<{ export_jobs: ExportJob[] }>>("/api/v1/account/export")
       .then((res) => setExportJobs(res.data.export_jobs))
       .catch(() => { });
+
+    api
+      .get<ApiResponse<{ sessions: UserSession[] }>>("/api/v1/account/sessions")
+      .then((res) => setSessions(res.data.sessions))
+      .catch(() => { });
+
+    api
+      .get<ApiResponse<{ user: UserProfile }>>("/api/v1/account/profile")
+      .then((res) => setProfile(res.data.user))
+      .catch(() => { });
+
+    api
+      .get<ApiResponse<{ settings: UserSettings }>>("/api/v1/account/settings")
+      .then((res) => setSettings(res.data.settings))
+      .catch(() => { });
+
     void hasKeyBundle().then(setHasKeys);
   }, [open]);
+
+  const handleSaveProfile = async () => {
+    setIsSavingProfile(true);
+    setSaveMsg("");
+    try {
+      await api.patch("/api/v1/account/profile", profile);
+      setSaveMsg("Profile updated successfully!");
+    } catch (err: any) {
+      setSaveMsg(err.error?.message ?? "Failed to save profile.");
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleRevokeSession = async (id: string) => {
+    try {
+      await api.delete(`/api/v1/account/sessions/${id}`);
+      setSessions(prev => prev.filter(s => s.id !== id));
+    } catch { }
+  };
 
   const handleExportKeys = async () => {
     if (!backupPassphrase) { setBackupMsg("Enter a passphrase first."); return; }
@@ -192,12 +258,74 @@ export function AccountPanel({ open, onClose }: Props) {
             <div className="panel-avatar">
               {(user?.display_name ?? user?.username ?? "?").slice(0, 2).toUpperCase()}
             </div>
-            <div>
+            <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 700 }}>{user?.display_name ?? user?.username}</div>
               <div style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
                 @{user?.username}
               </div>
             </div>
+          </section>
+
+          {/* Extended Profile */}
+          <section className="panel-section panel-section--bordered">
+            <h3 className="panel-section-title">Extended Profile</h3>
+            
+            <div className="settings-field">
+              <label className="settings-label">Tagline</label>
+              <input
+                className="input"
+                value={profile.tagline || ""}
+                onChange={(e) => setProfile({ ...profile, tagline: e.target.value })}
+                placeholder="A short punchy line..."
+                maxLength={100}
+              />
+            </div>
+
+            <div className="settings-field">
+              <label className="settings-label">Bio</label>
+              <textarea
+                className="input"
+                style={{ minHeight: "80px", resize: "vertical" }}
+                value={profile.bio || ""}
+                onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+                placeholder="Tell us about yourself..."
+                maxLength={2000}
+              />
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+              <div className="settings-field">
+                <label className="settings-label">Public Email</label>
+                <input
+                  className="input"
+                  type="email"
+                  value={profile.public_email || ""}
+                  onChange={(e) => setProfile({ ...profile, public_email: e.target.value })}
+                  placeholder="hello@example.com"
+                />
+              </div>
+              <div className="settings-field">
+                <label className="settings-label">Age</label>
+                <input
+                  className="input"
+                  type="number"
+                  value={profile.age ?? ""}
+                  onChange={(e) => setProfile({ ...profile, age: e.target.value ? parseInt(e.target.value, 10) : null })}
+                  min={0}
+                  max={150}
+                />
+              </div>
+            </div>
+
+            <button
+              className="btn btn-primary"
+              style={{ width: "auto", marginBlockStart: "0.5rem" }}
+              onClick={handleSaveProfile}
+              disabled={isSavingProfile}
+            >
+              {isSavingProfile ? "Saving..." : "Save Profile"}
+            </button>
+            {saveMsg && <p style={{ fontSize: "0.8125rem", marginBlockStart: "0.5rem", color: "var(--color-success)" }}>{saveMsg}</p>}
           </section>
 
           {/* Appearance */}
@@ -247,6 +375,62 @@ export function AccountPanel({ open, onClose }: Props) {
             </div>
 
             <LanguageSelector />
+
+            <div className="settings-field" style={{ marginBlockStart: "1rem" }}>
+              <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={settings.reduced_motion}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setSettings({ ...settings, reduced_motion: next });
+                    void api.patch("/api/v1/account/settings", { reduced_motion: next });
+                  }}
+                />
+                <span style={{ fontSize: "0.875rem" }}>Reduced Motion</span>
+              </label>
+            </div>
+          </section>
+
+          {/* Keybinds */}
+          <section className="panel-section panel-section--bordered">
+            <h3 className="panel-section-title">Keybinds</h3>
+            <KeybindsSettings />
+          </section>
+
+          {/* Audio & Video */}
+          <section className="panel-section panel-section--bordered">
+            <h3 className="panel-section-title">Audio & Video</h3>
+            <VoiceSettings />
+          </section>
+
+          {/* Sessions */}
+          <section className="panel-section panel-section--bordered">
+            <h3 className="panel-section-title">Active Sessions</h3>
+            <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", marginBlockEnd: "0.75rem" }}>
+              You are currently logged in on these devices.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+              {sessions.map((s) => (
+                <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", fontSize: "0.8125rem", padding: "0.5rem", background: "rgba(255,255,255,0.03)", borderRadius: "4px" }}>
+                  <div style={{ overflow: "hidden" }}>
+                    <div style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {s.user_agent || "Unknown Device"}
+                    </div>
+                    <div style={{ color: "var(--color-text-muted)", fontSize: "0.75rem" }}>
+                      Last active: {new Date(s.last_used_at).toLocaleString()}
+                    </div>
+                  </div>
+                  <button
+                    className="btn btn-ghost"
+                    style={{ color: "var(--color-danger)", padding: "2px 6px", fontSize: "0.75rem" }}
+                    onClick={() => handleRevokeSession(s.id)}
+                  >
+                    Revoke
+                  </button>
+                </div>
+              ))}
+            </div>
           </section>
 
           {/* Email verification */}
